@@ -233,7 +233,7 @@ export function HomeLandingView() {
             </span>
           ))}
 
-          <div className="relative max-w-[1240px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-20 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-14 items-center">
+          <div className="relative max-w-[1240px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-20 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-14 items-center lg:items-stretch">
             <div>
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
@@ -300,28 +300,11 @@ export function HomeLandingView() {
                 </a>
               </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.32 }}
-                className="mt-6 max-w-xl rounded-xl border border-amber-500/45 bg-amber-500/[0.10] px-4 py-3 flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-foreground shadow-sm"
-              >
-                <Info className="size-4 text-amber-500 shrink-0 mt-0.5" />
-                <p>
-                  <span className="font-semibold text-amber-500">开源说明：</span>
-                  本项目仅开源应用代码，
-                  <span className="font-semibold underline decoration-amber-500/60 underline-offset-4">
-                    不包含任何视频资料与 AI 大模型能力
-                  </span>
-                  （AI 与语音能力需自行配置 API Key）。
-                </p>
-              </motion.div>
-
               <motion.dl
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.8, delay: 0.4 }}
-                className="mt-9 grid grid-cols-2 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr] gap-4 max-w-xl"
+                transition={{ duration: 0.8, delay: 0.32 }}
+                className="mt-10 grid grid-cols-2 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr] gap-4 max-w-xl"
               >
                 {STATS.map((s) => (
                   <div key={s.label} className="border-l border-border pl-3">
@@ -330,9 +313,27 @@ export function HomeLandingView() {
                   </div>
                 ))}
               </motion.dl>
+
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.42 }}
+                className="mt-7 max-w-xl rounded-xl border border-amber-500/45 bg-amber-500/[0.10] px-4 py-3 flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-foreground shadow-sm"
+              >
+                <Info className="size-4 text-amber-500 shrink-0 mt-0.5" />
+                <p>
+                  <span className="font-semibold text-amber-500">开源说明：</span>
+                  本项目仅开源应用代码，
+                  <span className="font-semibold underline decoration-amber-500/60 underline-offset-4">
+                    不包含任何学习数据、视频资料及 AI 大模型能力
+                  </span>
+                  ，云数据库与 AI / 语音服务（API Key）均需自行提供配置。
+                </p>
+              </motion.div>
             </div>
 
             <motion.div
+              className="h-full"
               initial={{ opacity: 0, scale: 0.96, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
@@ -377,30 +378,30 @@ export function HomeLandingView() {
                 const Icon = s.icon
                 return (
                   <Reveal key={s.key} delay={i * 0.07} className="h-full">
-                  <LiquidLightCard className="group h-full overflow-hidden rounded-2xl border border-border bg-card p-6 hover:z-10">
-                    <span className="pointer-events-none absolute -right-3 -top-6 z-[1] font-serif text-[120px] leading-none text-primary/[0.07] transition-all duration-500 group-hover:text-primary/[0.16] group-hover:scale-110">
-                      {s.key}
-                    </span>
-                    <div className="relative z-[1]">
-                      <div className="size-11 rounded-xl bg-primary/12 text-primary flex items-center justify-center">
-                        <Icon className="size-5" />
+                    <LiquidLightCard className="group h-full overflow-hidden rounded-2xl border border-border bg-card p-6 hover:z-10">
+                      <span className="pointer-events-none absolute -right-3 -top-6 z-[1] font-serif text-[120px] leading-none text-primary/[0.07] transition-all duration-500 group-hover:text-primary/[0.16] group-hover:scale-110">
+                        {s.key}
+                      </span>
+                      <div className="relative z-[1]">
+                        <div className="size-11 rounded-xl bg-primary/12 text-primary flex items-center justify-center">
+                          <Icon className="size-5" />
+                        </div>
+                        <div className="mt-5 text-xs font-mono uppercase tracking-wider text-muted-foreground">{s.en}</div>
+                        <h3 className="mt-1 text-2xl font-semibold text-foreground">{s.title}</h3>
+                        <p className="mt-3 text-sm text-muted-foreground leading-relaxed min-h-[66px]">{s.desc}</p>
+                        <div className="mt-5 flex flex-wrap gap-2">
+                          {s.modules.map((m) => (
+                            <Link
+                              key={m.label}
+                              href={m.href}
+                              className="px-2.5 py-1 rounded-md bg-muted text-xs text-foreground hover:text-primary transition-colors"
+                            >
+                              {m.label}
+                            </Link>
+                          ))}
+                        </div>
                       </div>
-                      <div className="mt-5 text-xs font-mono uppercase tracking-wider text-muted-foreground">{s.en}</div>
-                      <h3 className="mt-1 text-2xl font-semibold text-foreground">{s.title}</h3>
-                      <p className="mt-3 text-sm text-muted-foreground leading-relaxed min-h-[66px]">{s.desc}</p>
-                      <div className="mt-5 flex flex-wrap gap-2">
-                        {s.modules.map((m) => (
-                          <Link
-                            key={m.label}
-                            href={m.href}
-                            className="px-2.5 py-1 rounded-md bg-muted text-xs text-foreground hover:text-primary transition-colors"
-                          >
-                            {m.label}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  </LiquidLightCard>
+                    </LiquidLightCard>
                   </Reveal>
                 )
               })}
@@ -605,9 +606,8 @@ export function HomeLandingView() {
                           ))}
                         </div>
                         <span
-                          className={`text-xs font-mono px-2 py-0.5 rounded ${
-                            row.done ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
-                          }`}
+                          className={`text-xs font-mono px-2 py-0.5 rounded ${row.done ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                            }`}
                         >
                           {row.tag}
                         </span>
@@ -664,9 +664,8 @@ export function HomeLandingView() {
                         key={skin.id}
                         type="button"
                         onClick={() => setSkinId(skin.id)}
-                        className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all flex items-center gap-2.5 ${
-                          active ? 'border-primary bg-primary/10' : 'border-border bg-sidebar hover:border-primary/40'
-                        }`}
+                        className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all flex items-center gap-2.5 ${active ? 'border-primary bg-primary/10' : 'border-border bg-sidebar hover:border-primary/40'
+                          }`}
                       >
                         <span
                           className="size-5 rounded-full shrink-0 border border-white/15"
