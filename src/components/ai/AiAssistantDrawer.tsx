@@ -13,11 +13,16 @@ import {
   ChevronRight,
   MessageCircle,
   GripHorizontal,
+  Mic,
+  Loader2,
+  Sparkles,
+  RotateCcw,
 } from 'lucide-react'
 import { useAiAssistantStore, type AiSession } from '@/store/useAiAssistantStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { AiMessageItem } from './AiMessageItem'
 import { Tooltip } from '@/components/ui/Tooltip'
+import { useVoiceDictationInput } from '@/hooks/useVoiceDictationInput'
 
 export function AiAssistantDrawer() {
   const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen)
@@ -51,6 +56,13 @@ export function AiAssistantDrawer() {
   const [isDragging, setIsDragging] = useState(false)
 
   const currentSession = sessions.find((s) => s.id === currentSessionId)
+
+  const voice = useVoiceDictationInput({
+    value: inputPrompt,
+    onChange: setInputPrompt,
+    active: isOpen && activeTab === 'chat',
+    onDoneFocus: () => textareaRef.current?.focus(),
+  })
 
   // 默认宽度为浏览器宽度的 1/3 (min 360px)
   const [drawerWidth, setDrawerWidth] = useState<number>(() => {
@@ -101,19 +113,26 @@ export function AiAssistantDrawer() {
     return () => window.removeEventListener('resize', handleWindowResize)
   }, [isOpen, position])
 
-  // 快捷键 Ctrl + / 切换，Escape 关闭
+  const { phase: voicePhase, cancel: cancelVoice } = voice
+
+  // 快捷键 Ctrl + / 切换，Escape 优先取消语音输入，否则关闭抽屉
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === '/') {
         e.preventDefault()
         toggleDrawer()
       } else if (e.key === 'Escape' && isOpen) {
-        closeDrawer()
+        if (voicePhase !== 'idle') {
+          e.preventDefault()
+          cancelVoice(true)
+        } else {
+          closeDrawer()
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, toggleDrawer, closeDrawer])
+  }, [isOpen, toggleDrawer, closeDrawer, voicePhase, cancelVoice])
 
   // 新消息或思考时滚动到底部
   useEffect(() => {
@@ -346,6 +365,7 @@ export function AiAssistantDrawer() {
   }
 
   const handleSend = () => {
+    if (voice.phase !== 'idle') return
     const text = inputPrompt.trim()
     if (!text) return
     if (aiConfig.enabled === false) {
@@ -356,6 +376,7 @@ export function AiAssistantDrawer() {
       setApiKeyPromptOpen(true)
       return
     }
+    voice.dismissRestoreRaw()
     sendMessage(text)
   }
 
@@ -668,44 +689,209 @@ export function AiAssistantDrawer() {
             /* 当前对话输入框 */
             <div
               style={{ backgroundColor: 'var(--background)' }}
-              className="p-3.5 shrink-0 border-t border-border"
+              className="p-3.5 shrink-0 border-t border-border space-y-2"
             >
-              <div className="relative rounded-xl bg-card border border-border focus-within:border-primary/60 transition-colors">
+              {/* 语音输入状态 / 润色还原 / 错误提示条 */}
+              {(voice.phase !== 'idle' || voice.error || voice.canRestoreRaw) && (
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-border bg-card/80 text-xs">
+                  {voice.phase === 'recording' ? (
+                    <>
+                      <div className="flex items-center gap-2 min-w-0 text-primary">
+                        <span className="relative flex size-2 shrink-0">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                          <span className="relative inline-flex rounded-full size-2 bg-primary" />
+                        </span>
+                        <span className="font-medium truncate">
+                          正在聆听 {(voice.elapsedMs / 1000).toFixed(1)}s · 说完点击结束
+                        </span>
+                        <span className="hidden sm:inline-flex items-end gap-0.5 h-3 ml-1" aria-hidden>
+                          {[0.4, 0.8, 1, 0.65].map((weight, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                height: `${Math.max(25, Math.min(100, Math.round(25 + voice.micLevel * 75 * weight)))}%`,
+                              }}
+                              className="w-0.5 rounded-full bg-primary transition-[height] duration-75"
+                            />
+                          ))}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => voice.cancel(true)}
+                        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </>
+                  ) : voice.phase === 'recognizing' ? (
+                    <>
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="size-3.5 animate-spin text-primary shrink-0" />
+                        <span>正在识别语音…</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => voice.cancel(false)}
+                        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </>
+                  ) : voice.phase === 'polishing' ? (
+                    <>
+                      <div className="flex items-center gap-2 text-primary">
+                        <Sparkles className="size-3.5 animate-pulse shrink-0" />
+                        <span>正在实时优化表达并回填…</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => voice.cancel(false)}
+                        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        停止
+                      </button>
+                    </>
+                  ) : voice.error ? (
+                    <>
+                      <span className="text-amber-500 truncate">{voice.error}</span>
+                      <button
+                        type="button"
+                        onClick={voice.dismissError}
+                        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        aria-label="关闭提示"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-1.5 text-muted-foreground min-w-0">
+                        <Sparkles className="size-3.5 text-primary shrink-0" />
+                        <span className="truncate">已去除口气词并梳理顺畅</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={voice.restoreRaw}
+                          className="inline-flex items-center gap-1 text-primary hover:underline cursor-pointer"
+                        >
+                          <RotateCcw className="size-3" />
+                          <span>还原原文</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={voice.dismissRestoreRaw}
+                          className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                          aria-label="关闭提示"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`relative rounded-xl bg-card border transition-colors ${
+                  voice.phase === 'recording'
+                    ? 'border-primary/70'
+                    : 'border-border focus-within:border-primary/60'
+                }`}
+              >
                 <textarea
                   ref={textareaRef}
                   value={inputPrompt}
-                  onChange={(e) => setInputPrompt(e.target.value)}
+                  onChange={(e) => {
+                    if (voice.canRestoreRaw) voice.dismissRestoreRaw()
+                    setInputPrompt(e.target.value)
+                  }}
                   onKeyDown={handleTextareaKeyDown}
                   placeholder="向 LinguaLoop Copilot 提问（语法、长难句、词根、写作），按 Enter 发送..."
                   rows={2}
-                  className="w-full bg-transparent px-3.5 pt-2.5 pb-9 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none resize-none caret-primary leading-relaxed"
+                  className="w-full bg-transparent px-3.5 pt-2.5 pb-10 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none resize-none caret-primary leading-relaxed"
                 />
 
-                <div className="absolute left-3 bottom-2 right-2 flex items-center justify-between pointer-events-auto">
-                  <span className="text-xs text-muted-foreground font-mono">
+                <div className="absolute left-3 bottom-2 right-2 flex items-center justify-between gap-2 pointer-events-auto">
+                  <span className="text-xs text-muted-foreground font-mono truncate">
                     Enter 发送 · Shift+Enter 换行
                   </span>
 
-                  {isThinking || isStreaming ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* 清空输入按钮：有内容且非录音/优化状态时显示 */}
+                    {inputPrompt.length > 0 && voice.phase === 'idle' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInputPrompt('')
+                          voice.dismissRestoreRaw()
+                          voice.dismissError()
+                          textareaRef.current?.focus()
+                        }}
+                        title="清空输入内容"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-border bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground text-xs font-medium transition-all cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                        <span>清空</span>
+                      </button>
+                    )}
+
+                    {/* 语音输入按钮：点击开始说话 / 点击结束并优化回填 */}
                     <button
                       type="button"
-                      onClick={stopGeneration}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-500 font-bold text-xs transition-all cursor-pointer shadow-sm animate-pulse"
-                      title="停止流水生成"
+                      disabled={isThinking || isStreaming || voice.phase === 'recognizing' || voice.phase === 'polishing'}
+                      onClick={voice.toggleRecording}
+                      title={
+                        voice.phase === 'recording'
+                          ? '点击结束说话并自动优化表达'
+                          : '点击开始语音输入（说完自动去口气词并梳理顺畅）'
+                      }
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        voice.phase === 'recording'
+                          ? 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-500 shadow-sm'
+                          : 'bg-muted/60 hover:bg-muted border-border text-foreground'
+                      }`}
                     >
-                      <Square className="size-2.5 fill-rose-500" />
-                      <span>停止生成</span>
+                      {voice.phase === 'recognizing' || voice.phase === 'polishing' ? (
+                        <Loader2 className="size-3.5 animate-spin text-primary" />
+                      ) : voice.phase === 'recording' ? (
+                        <Square className="size-2.5 fill-rose-500" />
+                      ) : (
+                        <Mic className="size-3.5 text-primary" />
+                      )}
+                      <span>
+                        {voice.phase === 'recording'
+                          ? '结束说话'
+                          : voice.phase === 'recognizing'
+                            ? '识别中'
+                            : voice.phase === 'polishing'
+                              ? '优化中'
+                              : '语音'}
+                      </span>
                     </button>
-                  ) : (
-                    <button
-                      disabled={!inputPrompt.trim()}
-                      onClick={handleSend}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs btn-neon-glow hover:bg-primary-hover disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                    >
-                      <span>发送</span>
-                      <Send className="size-3" />
-                    </button>
-                  )}
+
+                    {isThinking || isStreaming ? (
+                      <button
+                        type="button"
+                        onClick={stopGeneration}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-500 font-bold text-xs transition-all cursor-pointer shadow-sm animate-pulse"
+                        title="停止流水生成"
+                      >
+                        <Square className="size-2.5 fill-rose-500" />
+                        <span>停止生成</span>
+                      </button>
+                    ) : (
+                      <button
+                        disabled={!inputPrompt.trim() || voice.phase !== 'idle'}
+                        onClick={handleSend}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs btn-neon-glow hover:bg-primary-hover disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
+                      >
+                        <span>发送</span>
+                        <Send className="size-3" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
