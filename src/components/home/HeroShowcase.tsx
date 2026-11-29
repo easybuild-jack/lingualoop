@@ -77,7 +77,7 @@ function SpeakScene() {
         <span className="px-2 py-0.5 rounded bg-primary/12 text-primary font-mono">AI 口语陪练 · 日常闲聊</span>
         <span className="font-mono text-muted-foreground">实时纠音</span>
       </div>
-      <div className="mt-3 flex-1 space-y-2.5 overflow-hidden">
+      <div className="mt-3 flex-1 flex flex-col justify-center space-y-3 overflow-hidden">
         {bubbles.slice(0, step + 1).map((b, i) => (
           <motion.div
             key={i}
@@ -243,9 +243,9 @@ export function HeroShowcase() {
   const View = SCENE_VIEW[scene.id]
 
   return (
-    <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="relative rounded-2xl border border-border bg-sidebar/90 backdrop-blur-xl shadow-2xl overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
+    <div className="relative h-full" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <div className="relative h-full flex flex-col rounded-2xl border border-border bg-sidebar/90 backdrop-blur-xl shadow-2xl overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-border flex items-center justify-between shrink-0">
           <div className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-[#FF5F57]/80" />
             <span className="size-2.5 rounded-full bg-[#FEBC2E]/80" />
@@ -256,7 +256,7 @@ export function HeroShowcase() {
         </div>
 
         {/* 五项技能切换 */}
-        <div className="grid grid-cols-5 border-b border-border">
+        <div className="grid grid-cols-5 border-b border-border shrink-0">
           {SCENES.map((s, i) => {
             const Icon = s.icon
             const isActive = i === active
@@ -285,7 +285,7 @@ export function HeroShowcase() {
           })}
         </div>
 
-        <div className="p-6 sm:p-7 h-[356px] overflow-hidden cursor-pointer">
+        <div className="p-6 sm:p-7 min-h-[356px] flex-1 overflow-hidden cursor-pointer">
           <AnimatePresence mode="wait">
             <motion.div
               key={scene.id}
