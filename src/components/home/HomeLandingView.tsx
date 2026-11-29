@@ -22,6 +22,7 @@ import {
   Coffee,
   RefreshCw,
   Users,
+  Info,
 } from 'lucide-react'
 import { SkinPicker } from '@/components/layout/SkinPicker'
 import { audioEngine } from '@/core/audioEngine'
@@ -58,7 +59,7 @@ const STATS = [
   { value: '5', label: '项技能 听说读写译' },
   { value: '12', label: '个学习模块' },
   { value: '5 万+', label: '离线词条' },
-  { value: '100%', label: '源码公开可查' },
+  { value: '代码开源', label: '源码公开可查' },
 ]
 
 const SKILLS = [
@@ -299,11 +300,28 @@ export function HomeLandingView() {
                 </a>
               </motion.div>
 
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.32 }}
+                className="mt-6 max-w-xl rounded-xl border border-amber-500/45 bg-amber-500/[0.10] px-4 py-3 flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-foreground shadow-sm"
+              >
+                <Info className="size-4 text-amber-500 shrink-0 mt-0.5" />
+                <p>
+                  <span className="font-semibold text-amber-500">开源说明：</span>
+                  本项目仅开源应用代码，
+                  <span className="font-semibold underline decoration-amber-500/60 underline-offset-4">
+                    不包含任何视频资料与 AI 大模型能力
+                  </span>
+                  （AI 与语音能力需自行配置 API Key）。
+                </p>
+              </motion.div>
+
               <motion.dl
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.8, delay: 0.4 }}
-                className="mt-12 grid grid-cols-2 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr] gap-4 max-w-xl"
+                className="mt-9 grid grid-cols-2 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr] gap-4 max-w-xl"
               >
                 {STATS.map((s) => (
                   <div key={s.label} className="border-l border-border pl-3">
