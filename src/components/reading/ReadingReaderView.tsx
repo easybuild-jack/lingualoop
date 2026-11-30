@@ -236,7 +236,7 @@ export function ReadingReaderView({
                     </div>
 
                     {/* 句下中文译文 */}
-                    {showTranslation && (
+                    {showTranslation && sentence.zh && (
                       <div
                         className={`${sizeStyles.zhClass} text-muted-foreground group-hover/sent:text-foreground/80 mt-1.5 tracking-[0.015em] transition-colors`}
                       >
