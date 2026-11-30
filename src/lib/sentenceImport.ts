@@ -13,6 +13,7 @@ import { callAiChatCompletion, type AiChatMessage, type AiClientConfig } from '@
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 
 export interface SentenceImportMeta {
+  id?: string
   name?: string
   description?: string
   scenario?: string
@@ -246,6 +247,7 @@ export function parseSentenceImportContent(
     } else if (isRecord(parsed) && Array.isArray(parsed.sentences)) {
       rawList = parsed.sentences
       meta = {
+        ...(nonEmptyString(parsed.id) ? { id: nonEmptyString(parsed.id) } : {}),
         ...(nonEmptyString(parsed.name) ? { name: nonEmptyString(parsed.name) } : {}),
         ...(nonEmptyString(parsed.description) ? { description: nonEmptyString(parsed.description) } : {}),
         ...(nonEmptyString(parsed.scenario) ? { scenario: nonEmptyString(parsed.scenario) } : {}),
