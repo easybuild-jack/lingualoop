@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { BookOpen, Loader2 } from 'lucide-react'
 import {
   type ReadingArticle,
@@ -8,8 +8,8 @@ import {
   cleanIpaToken,
   splitArticleTitle,
 } from '@/resources/readingData'
-import { audioEngine } from '@/core/audioEngine'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { WordLookupModal } from '@/components/dictionary/WordLookupModal'
 
 interface ReadingReaderViewProps {
   article: ReadingArticle | null
@@ -58,7 +58,19 @@ export function ReadingReaderView({
   fontSize,
   onChangeFontSize,
 }: ReadingReaderViewProps) {
-  const phoneticPreference = useWorkspaceStore((s) => s.phoneticPreference)
+  const syncStarredWordIds = useWorkspaceStore((s) => s.syncStarredWordIds)
+  const [lookupWordInfo, setLookupWordInfo] = useState<{
+    articleId: string
+    word: string
+    targetRect: DOMRect
+  } | null>(null)
+
+  useEffect(() => {
+    void syncStarredWordIds()
+  }, [syncStarredWordIds])
+
+  const activeLookup =
+    lookupWordInfo && article && lookupWordInfo.articleId === article.id ? lookupWordInfo : null
 
   if (isLoading) {
     return (
@@ -82,10 +94,15 @@ export function ReadingReaderView({
   const { en: titleEn, zh: titleZh } = splitArticleTitle(article.title)
   const sizeStyles = FONT_SIZE_CONFIG[fontSize]
 
-  const handleSpeakWord = (word: string) => {
-    const clean = word.replace(/[^a-zA-Z'-]/g, '')
+  const handleLookupWord = (word: string, e: React.MouseEvent<HTMLSpanElement>) => {
+    e.stopPropagation()
+    const clean = word.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').trim()
     if (!clean) return
-    audioEngine.playPronunciation(clean, phoneticPreference)
+    setLookupWordInfo({
+      articleId: article.id,
+      word: clean,
+      targetRect: e.currentTarget.getBoundingClientRect(),
+    })
   }
 
   return (
@@ -192,8 +209,8 @@ export function ReadingReaderView({
                         return (
                           <span
                             key={wIdx}
-                            onClick={() => handleSpeakWord(wordCore)}
-                            title={`点击朗读 ${wordCore}`}
+                            onClick={(e) => handleLookupWord(wordCore, e)}
+                            title={`点击查词 ${wordCore}`}
                             className="group/word inline-flex flex-col items-center cursor-pointer rounded px-0.5 py-px -mx-0.5 -my-px hover:bg-muted transition-colors"
                           >
                             {showPhonetic && (
@@ -233,6 +250,15 @@ export function ReadingReaderView({
           ))}
         </article>
       </div>
+
+      {activeLookup && (
+        <WordLookupModal
+          isOpen={Boolean(activeLookup)}
+          onClose={() => setLookupWordInfo(null)}
+          wordQuery={activeLookup.word}
+          targetRect={activeLookup.targetRect}
+        />
+      )}
     </div>
   )
 }

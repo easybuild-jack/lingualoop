@@ -21,6 +21,8 @@ import { isCloudMode, subscribeCloudMode } from '@/core/cloud/config'
 import { reportCloudError } from '@/core/cloud/notices'
 import { subscribeCloudRefresh } from '@/core/cloud/realtime'
 import { getRepositories } from '@/db/repository'
+import { useTranslateStore } from '@/store/useTranslateStore'
+import { isOfficialTranslationBook } from '@/resources/translateData'
 import {
   type LocalFolder,
   type LocalVideoEntry,
@@ -709,12 +711,17 @@ export default function RadioPage() {
     setItems((prev) => [newItem, ...prev])
     setLastCategoryTab(newItem.category)
     setCurrentId(newItem.id)
-    setIsPlaying(true)
-    setActiveTab('player')
+    setIsPlaying(false)
+    setActiveTab(newItem.category)
     return true
   }
 
-  const [itemToDelete, setItemToDelete] = useState<{ id: string; title: string; isLocal: boolean } | null>(null)
+  const [itemToDelete, setItemToDelete] = useState<{
+    id: string
+    title: string
+    isLocal: boolean
+    translationBookId?: string
+  } | null>(null)
   const [isDeletingItem, setIsDeletingItem] = useState(false)
 
   // 点击删除视频：先校验并弹出二次确认
@@ -736,13 +743,21 @@ export default function RadioPage() {
     }
 
     if (!removed) return
-    setItemToDelete({ id, title: removed.title, isLocal: false })
+    setItemToDelete({
+      id,
+      title: removed.title,
+      isLocal: false,
+      translationBookId:
+        removed.translationBookId && !isOfficialTranslationBook(removed.translationBookId)
+          ? removed.translationBookId
+          : undefined,
+    })
   }
 
-  // 确认永久删除视频：云模式先真实删库，成功后再更新列表
+  // 确认永久删除视频：云模式先真实删库，成功后再更新列表；若有关联自定义句库则一并删除
   const handleConfirmDeleteItem = async () => {
     if (!itemToDelete) return
-    const { id, isLocal } = itemToDelete
+    const { id, isLocal, translationBookId } = itemToDelete
     setIsDeletingItem(true)
     try {
       if (isLocal) {
@@ -765,6 +780,9 @@ export default function RadioPage() {
       const removed = items.find((i) => i.id === id)
       if (isCloudMode() && removed && removed.accountId !== undefined) {
         await getRepositories().radio.deleteItem(id)
+      }
+      if (translationBookId) {
+        await useTranslateStore.getState().deleteCustomBook(translationBookId)
       }
       const remaining = items.filter((i) => i.id !== id)
       setItems(remaining)
@@ -1135,7 +1153,10 @@ export default function RadioPage() {
         details={
           itemToDelete?.isLocal
             ? ['将从浏览器记录中真实清除，不会删除电脑磁盘上的原视频文件']
-            : [isCloudMode() ? '该条目将从云端数据库真实删除' : '该条目将从当前列表移除']
+            : [
+                isCloudMode() ? '该条目将从云端数据库真实删除' : '该条目将从当前列表移除',
+                ...(itemToDelete?.translationBookId ? ['关联的配套翻译句库也将一并删除'] : []),
+              ]
         }
         isDeleting={isDeletingItem}
         onCancel={() => setItemToDelete(null)}

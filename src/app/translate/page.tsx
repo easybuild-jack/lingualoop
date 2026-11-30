@@ -25,11 +25,18 @@ function LinkedBookOpener({ onOpen }: { onOpen: (bookId: string) => void }) {
   useEffect(() => {
     if (!linkedBookId) return
     let cancelled = false
-    void waitForCloudHydration().then(() => {
+    void (async () => {
+      await waitForCloudHydration()
       if (cancelled) return
-      if (useTranslateStore.getState().books.some((b) => b.id === linkedBookId)) onOpen(linkedBookId)
+      if (!useTranslateStore.getState().books.some((b) => b.id === linkedBookId) && isCloudSignedIn()) {
+        await useTranslateStore.getState().refreshCloudBooks()
+        if (cancelled) return
+      }
+      if (useTranslateStore.getState().books.some((b) => b.id === linkedBookId)) {
+        onOpen(linkedBookId)
+      }
       window.history.replaceState(null, '', window.location.pathname)
-    })
+    })()
     return () => {
       cancelled = true
     }

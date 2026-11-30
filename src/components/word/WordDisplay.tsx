@@ -5,7 +5,7 @@ import { Volume2 } from 'lucide-react'
 import type { WordItem } from '@/types'
 import { splitIntoMorphemes, resolveSyllables } from '@/lib/syllables'
 import { splitIntoGraphemes, type GraphemeKind, type GraphemeSegment } from '@/lib/graphemes'
-import { listPhonetics, formatMeaningText } from '@/lib/wordDisplay'
+import { listPhonetics, formatMeaningText, mergePosList } from '@/lib/wordDisplay'
 import { getWordExamples, getWordEtymologyExtras } from '@/lib/wordExamples'
 import { audioEngine } from '@/core/audioEngine'
 import { InteractiveSentence } from '@/components/sentence/InteractiveSentence'
@@ -164,10 +164,11 @@ export function WordPhonetics({
 
 /** 释义行：词性用衬线斜体弱化，释义正文居中；字号与颜色由调用方给出 */
 export function WordMeaning({ word, className = '' }: { word: WordItem; className?: string }) {
+  const mergedPosList = mergePosList(word.posList)
   return (
     <p className={`line-clamp-2 leading-relaxed text-center max-w-3xl ${className}`}>
-      {word.posList?.length
-        ? word.posList.map((p, i) => (
+      {mergedPosList.length
+        ? mergedPosList.map((p, i) => (
             <span key={i} className={i > 0 ? 'ml-5' : undefined}>
               {p.pos && p.pos !== 'other' && (
                 <i className="font-serif text-muted-foreground mr-1.5">{p.pos}</i>

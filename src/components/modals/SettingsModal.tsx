@@ -24,6 +24,7 @@ import {
   CheckCircle,
   AudioLines,
   SlidersHorizontal,
+  CloudUpload,
 } from 'lucide-react'
 import { db } from '@/db'
 import { DICT_CACHE_VERSION_KEY } from '@/core/offlineDictionaryInitializer'
@@ -40,6 +41,7 @@ import { SHORTCUT_DEFINITIONS, eventToShortcutString, formatShortcutDisplay } fr
 import { SKINS } from '@/lib/skins'
 import type { ShortcutConfig } from '@/types'
 import { SpeakingTtsPanel } from './settings/SpeakingTtsPanel'
+import { ObjectStoragePanel } from './settings/ObjectStoragePanel'
 
 type SettingsTab = SettingsTabId
 
@@ -271,6 +273,15 @@ export function SettingsModal() {
             >
               <AudioLines className="size-4 shrink-0" />
               <span>语音配置</span>
+            </button>
+
+            <button
+              onClick={() => { setRecordingAction(null); setActiveTab('storage') }}
+              className={`w-full flex items-center gap-2.5 h-9 px-3 rounded-md text-[14px] transition-colors cursor-pointer ${activeTab === 'storage' ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:text-white hover:bg-muted'
+                }`}
+            >
+              <CloudUpload className="size-4 shrink-0" />
+              <span>对象存储</span>
             </button>
 
             <button
@@ -1057,6 +1068,8 @@ export function SettingsModal() {
             {(activeTab === 'tts' || activeTab === 'asr') && (
               <SpeakingTtsPanel onGoAiModels={() => { setRecordingAction(null); setActiveTab('ai') }} />
             )}
+
+            {activeTab === 'storage' && <ObjectStoragePanel />}
 
             {activeTab === 'sync' && <CloudSyncPanel />}
 
