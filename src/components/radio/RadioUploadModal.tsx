@@ -12,6 +12,7 @@ import { CloudVisibilityField } from '@/components/cloud/VisibilityPicker'
 import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility'
 import { isCloudSignedIn } from '@/core/cloud/config'
 import type { TranslationBook } from '@/types'
+import { DEFAULT_TRANSLATION_BOOKS } from '@/resources/translateData'
 import { useTranslateStore } from '@/store/useTranslateStore'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 import {
@@ -193,7 +194,14 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
               ? finalScenario || '日常生活'
               : '日常生活'
 
-        const bookId = `radio_book_${now}_${Math.random().toString(36).slice(2, 6)}`
+        const metaId = parsedDeck.meta?.id?.trim()
+        const isReservedBuiltInId = Boolean(
+          metaId && DEFAULT_TRANSLATION_BOOKS.some((b) => b.id === metaId)
+        )
+        const bookId =
+          metaId && !isReservedBuiltInId
+            ? metaId
+            : `radio_book_${now}_${Math.random().toString(36).slice(2, 6)}`
         const newBook: TranslationBook = {
           id: bookId,
           ...(owner !== undefined ? { accountId: owner } : {}),

@@ -18,6 +18,7 @@ import {
 import { useTranslateStore } from '@/store/useTranslateStore'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 import type { TranslationBook } from '@/types'
+import { DEFAULT_TRANSLATION_BOOKS } from '@/resources/translateData'
 import { CloudVisibilityField } from '@/components/cloud/VisibilityPicker'
 import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility'
 
@@ -115,8 +116,13 @@ export function TranslateImportModal() {
 
       const owner = contentOwnerFor(selectedScenario === '工作常用' ? 'personal' : visibility)
       const now = Date.now()
+      const metaId = parsedResult.meta?.id?.trim()
+      const isReservedBuiltInId = Boolean(
+        metaId && DEFAULT_TRANSLATION_BOOKS.some((b) => b.id === metaId)
+      )
+      const bookId = metaId && !isReservedBuiltInId ? metaId : `custom_book_${now}`
       const newBook: TranslationBook = {
-        id: `custom_book_${now}`,
+        id: bookId,
         ...(owner !== undefined ? { accountId: owner } : {}),
         name: finalName,
         description:
