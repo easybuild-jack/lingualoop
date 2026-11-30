@@ -1,13 +1,25 @@
 'use client'
 
-import React, { useState, useId } from 'react'
+import React, { useState, useId, useRef } from 'react'
 import {
   type RadioItem,
   type RadioCategory,
   type RadioScenario,
   RADIO_CATEGORY_LABELS,
 } from '@/resources/radioData'
-import { X, Link2, Check, AlertCircle, Upload, FileJson, Loader2, Sparkles } from 'lucide-react'
+import {
+  X,
+  Link2,
+  Check,
+  AlertCircle,
+  Upload,
+  FileJson,
+  Loader2,
+  Sparkles,
+  CloudUpload,
+  Film,
+  Settings,
+} from 'lucide-react'
 import { CloudVisibilityField } from '@/components/cloud/VisibilityPicker'
 import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility'
 import { isCloudSignedIn } from '@/core/cloud/config'
@@ -15,11 +27,24 @@ import type { TranslationBook } from '@/types'
 import { DEFAULT_TRANSLATION_BOOKS } from '@/resources/translateData'
 import { useTranslateStore } from '@/store/useTranslateStore'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useObjectStorageStore } from '@/store/useObjectStorageStore'
+import {
+  OBJECT_STORAGE_PROVIDER_META,
+  isObjectStorageReady,
+  readLocalVideoDuration,
+  uploadVideoToObjectStorage,
+} from '@/lib/storage/objectStorageConfig'
 import {
   parseSentenceImportContent,
   enrichIncompleteSentencesWithAi,
   type ParsedSentenceImportResult,
 } from '@/lib/sentenceImport'
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 function normalizeMediaUrl(raw: string): string | null {
   const value = raw.trim()
@@ -88,7 +113,12 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const [scenario, setScenario] = useState<RadioScenario>('')
   const [customScenario, setCustomScenario] = useState('')
   const [error, setError] = useState('')
+  const [sourceMode, setSourceMode] = useState<'link' | 'upload'>('link')
   const [linkUrl, setLinkUrl] = useState('')
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const uploadAbortRef = useRef<AbortController | null>(null)
+  const videoFileInputId = useId()
   const [visibility, setVisibility] = useState<ContentVisibility>('personal')
   const [durationMin, setDurationMin] = useState('')
   const [durationSec, setDurationSec] = useState('')
@@ -101,6 +131,31 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
 
   const aiConfig = useAiAssistantStore((s) => s.aiConfig)
   const isAiConfigured = aiConfig.enabled !== false && Boolean(aiConfig.apiKey?.trim())
+  const storageConfig = useObjectStorageStore((s) => s.config)
+  const storageStatus = isObjectStorageReady(storageConfig)
+  const storageMeta = OBJECT_STORAGE_PROVIDER_META[storageConfig.provider]
+  const setSettingsModalOpen = useWorkspaceStore((s) => s.setSettingsModalOpen)
+
+  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setVideoFile(file)
+    if (error) setError('')
+
+    if (!title.trim()) {
+      const autoTitle = file.name.replace(/\.[^/.]+$/, '')
+      if (autoTitle) setTitle(autoTitle)
+    }
+
+    // 浏览器本地读取真实时长并自动填入分/秒
+    void readLocalVideoDuration(file).then((totalSec) => {
+      if (!totalSec) return
+      setDurationMin(String(Math.floor(totalSec / 60)))
+      setDurationSec(String(totalSec % 60))
+    })
+  }
 
   const handleDeckFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -137,10 +192,22 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
     e.preventDefault()
     if (isSaving) return
 
-    const remoteUrl = normalizeMediaUrl(linkUrl)
-    if (!remoteUrl) {
-      setError('请填写以 http:// 或 https:// 开头的视频链接')
-      return
+    let remoteUrl: string | null = null
+    if (sourceMode === 'link') {
+      remoteUrl = normalizeMediaUrl(linkUrl)
+      if (!remoteUrl) {
+        setError('请填写以 http:// 或 https:// 开头的视频链接')
+        return
+      }
+    } else {
+      if (!storageStatus.ready) {
+        setError(storageStatus.reason || '请先在「偏好设置 → 对象存储」中配置阿里云 OSS 或腾讯云 COS')
+        return
+      }
+      if (!videoFile) {
+        setError('请先选择要上传的本地视频文件')
+        return
+      }
     }
 
     if (!title.trim()) {
@@ -165,7 +232,6 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
       return
     }
 
-    // 只保存链接：文件本身始终留在原地址，数据库里存 URL 字符串
     const owner = contentOwnerFor(visibility)
     const now = Date.now()
 
@@ -174,6 +240,30 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
 
     let createdBookId: string | undefined
     try {
+      // 若为直传模式：先浏览器直传视频至阿里云 OSS / 腾讯云 COS 获取播放直链
+      if (sourceMode === 'upload' && videoFile) {
+        const controller = new AbortController()
+        uploadAbortRef.current = controller
+        setUploadProgress(0)
+        try {
+          const uploaded = await uploadVideoToObjectStorage(storageConfig, videoFile, {
+            onProgress: (pct) => setUploadProgress(pct),
+            signal: controller.signal,
+          })
+          remoteUrl = uploaded.url
+        } catch (uploadErr) {
+          setError(uploadErr instanceof Error ? uploadErr.message : '视频上传失败，请稍后重试')
+          return
+        } finally {
+          uploadAbortRef.current = null
+          setUploadProgress(null)
+        }
+      }
+
+      if (!remoteUrl) {
+        setError('未获取到有效的视频地址')
+        return
+      }
       // 若上传了配套句库 JSON：不完整句子按需 AI 补全，完整 JSON 直接入库
       if (parsedDeck && parsedDeck.sentences.length > 0) {
         let finalSentences = parsedDeck.sentences
@@ -315,29 +405,172 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             </div>
           </div>
 
-          {/* 视频链接 */}
+          {/* 视频来源：保留「填写视频链接」并新增「直传到对象存储」 */}
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
-              视频链接 <span className="text-primary">*</span>
-            </label>
-            <div className="relative">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
-              <input
-                type="url"
-                value={linkUrl}
-                onChange={(e) => {
-                  setLinkUrl(e.target.value)
-                  if (error) setError('')
-                }}
-                placeholder="https://example.com/video.mp4"
-                className="w-full h-9 pl-9 pr-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
-              />
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-semibold text-foreground">
+                {sourceMode === 'link' ? '视频链接' : '上传视频文件'}{' '}
+                <span className="text-primary">*</span>
+              </label>
+
+              <div className="inline-flex rounded-lg border border-border p-0.5 bg-card/50">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setSourceMode('link')
+                    if (error) setError('')
+                  }}
+                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                    sourceMode === 'link'
+                      ? 'bg-primary/15 text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Link2 className="size-3" />
+                  <span>填写链接</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setSourceMode('upload')
+                    if (error) setError('')
+                  }}
+                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                    sourceMode === 'upload'
+                      ? 'bg-primary/15 text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <CloudUpload className="size-3" />
+                  <span>上传到 OSS / COS</span>
+                </button>
+              </div>
             </div>
-            <p className="mt-1.5 text-[12px] text-muted-foreground">
-              {isCloudSignedIn()
-                ? '支持 MP4 / WebM / MOV 直链地址，保存后写入云端数据库。'
-                : '支持 MP4 / WebM / MOV 直链地址，需以 http:// 或 https:// 开头。'}
-            </p>
+
+            {sourceMode === 'link' ? (
+              <>
+                <div className="relative">
+                  <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+                  <input
+                    type="url"
+                    value={linkUrl}
+                    disabled={isSaving}
+                    onChange={(e) => {
+                      setLinkUrl(e.target.value)
+                      if (error) setError('')
+                    }}
+                    placeholder="https://example.com/video.mp4"
+                    className="w-full h-9 pl-9 pr-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20 disabled:opacity-60"
+                  />
+                </div>
+                <p className="mt-1.5 text-[12px] text-muted-foreground">
+                  {isCloudSignedIn()
+                    ? '支持 MP4 / WebM / MOV 直链地址，保存后写入云端数据库。'
+                    : '支持 MP4 / WebM / MOV 直链地址，需以 http:// 或 https:// 开头。'}
+                </p>
+              </>
+            ) : !storageStatus.ready ? (
+              <div className="p-3.5 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/[0.06] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground">尚未配置对象存储</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    请先配置自己的阿里云 OSS 或腾讯云 COS 凭据（仅存本机浏览器）。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsModalOpen(true, 'storage')}
+                  className="shrink-0 inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  <Settings className="size-3.5" />
+                  <span>去配置</span>
+                </button>
+              </div>
+            ) : (
+              <div>
+                <input
+                  id={videoFileInputId}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                  onChange={handleVideoFileChange}
+                  disabled={isSaving}
+                  className="hidden"
+                />
+
+                {!videoFile ? (
+                  <label
+                    htmlFor={videoFileInputId}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/60 bg-card/50 hover:bg-card transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <CloudUpload className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-foreground truncate">
+                          点击选择本地视频文件（直传至 {storageMeta.name}）
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          支持 MP4 / WebM / MOV，选文件后自动读取时长与名称
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted text-xs text-foreground font-medium">
+                      <Upload className="size-3" />
+                      <span>选择</span>
+                    </span>
+                  </label>
+                ) : (
+                  <div className="p-3 rounded-xl border border-primary/30 bg-primary/[0.06] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Film className="size-4 text-primary shrink-0" />
+                        <span className="text-xs font-medium text-foreground truncate">
+                          {videoFile.name}
+                        </span>
+                        <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono">
+                          {formatFileSize(videoFile.size)}
+                        </span>
+                      </div>
+                      {!isSaving && (
+                        <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                          <label htmlFor={videoFileInputId} className="text-primary hover:underline cursor-pointer">
+                            更换
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setVideoFile(null)}
+                            className="text-muted-foreground hover:text-destructive cursor-pointer"
+                          >
+                            移除
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {uploadProgress !== null ? (
+                      <div className="space-y-1">
+                        <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-[width] duration-150"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-primary font-mono">
+                          正在直传至 {storageMeta.name}… {uploadProgress}%
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">
+                        将直传至 <span className="text-foreground font-medium">{storageMeta.name}</span>，上传后自动生成播放地址。
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 保存为 + 视频时长 并排展示，紧凑省空间 */}
@@ -533,11 +766,17 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
         <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-border/60 bg-muted/20">
           <button
             type="button"
-            onClick={onClose}
-            disabled={isSaving}
+            onClick={() => {
+              if (uploadAbortRef.current) {
+                uploadAbortRef.current.abort()
+                return
+              }
+              onClose()
+            }}
+            disabled={isSaving && uploadProgress === null}
             className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-50"
           >
-            取消
+            {uploadProgress !== null ? '取消上传' : '取消'}
           </button>
           <button
             type="button"
@@ -549,15 +788,17 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
               <>
                 <Loader2 className="size-3.5 animate-spin" />
                 <span>
-                  {enrichProgress
-                    ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
-                    : '保存中…'}
+                  {uploadProgress !== null
+                    ? `上传视频 ${uploadProgress}%…`
+                    : enrichProgress
+                      ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
+                      : '保存中…'}
                 </span>
               </>
             ) : (
               <>
                 <Check className="size-3.5" />
-                <span>保存并播放</span>
+                <span>{sourceMode === 'upload' ? '上传并播放' : '保存并播放'}</span>
               </>
             )}
           </button>
