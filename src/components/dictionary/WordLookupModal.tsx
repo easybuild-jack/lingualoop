@@ -8,9 +8,17 @@ import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 import type { DictSearchResult } from '@/core/dictionarySearch'
 import { audioEngine } from '@/core/audioEngine'
 import { toggleStarWord } from '@/db'
-import { formatMeaningText } from '@/lib/wordDisplay'
+import { formatMeaningText, mergePosList } from '@/lib/wordDisplay'
 import { queryAiWordCore } from '@/lib/aiWordCore'
 import { AiDictionaryLookupError } from '@/lib/aiPrompts'
+
+function formatFriendlyLookupError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : ''
+  if (/401|403|auth|api[\s_-]?key|invalid.*key|unauthorized/i.test(raw)) {
+    return 'AI 模型配置无效，无法启用 AI 查询，请前往「偏好设置 → AI 模型」检查 API Key。'
+  }
+  return 'AI 查询失败，请检查网络或「偏好设置 → AI 模型」配置。'
+}
 
 export interface WordLookupModalProps {
   isOpen: boolean
@@ -127,7 +135,8 @@ export function WordLookupModal({
           if (err instanceof AiDictionaryLookupError) {
             setLookupError(err.message)
           } else {
-            console.error('Word lookup error:', err)
+            console.warn('Word lookup failed:', err)
+            setLookupError(formatFriendlyLookupError(err))
           }
           setResult(null)
         }
@@ -335,26 +344,29 @@ export function WordLookupModal({
             </div>
           )}
 
-          {/* 翻译提示小框：与例句组件中的单个句子小框完全保持一致 */}
+          {/* 翻译提示小框：按词性归并去重后展示 */}
           <div className="mt-3 pt-3 border-t border-white/10 space-y-1.5 max-h-48 overflow-y-auto pr-1">
-            {result.word.posList && result.word.posList.length > 0 ? (
-              result.word.posList.map((p, idx) => (
-                <div key={idx} className="flex items-baseline gap-2 text-sm leading-relaxed">
-                  {p.pos && p.pos !== 'other' && (
-                    <span className="italic font-serif text-muted-foreground shrink-0 select-none">
-                      {p.pos}
+            {(() => {
+              const mergedPosList = mergePosList(result.word.posList)
+              return mergedPosList.length > 0 ? (
+                mergedPosList.map((p, idx) => (
+                  <div key={idx} className="flex items-baseline gap-2 text-sm leading-relaxed">
+                    {p.pos && p.pos !== 'other' && (
+                      <span className="italic font-serif text-muted-foreground shrink-0 select-none">
+                        {p.pos}
+                      </span>
+                    )}
+                    <span className="text-gray-200 font-sans">
+                      {p.means.join('、')}
                     </span>
-                  )}
-                  <span className="text-gray-200 font-sans">
-                    {p.means.join('、')}
-                  </span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-xs sm:text-sm text-gray-300 font-sans">
+                  {formatMeaningText(result.word) || '暂无详细释义'}
                 </div>
-              ))
-            ) : (
-              <div className="text-xs sm:text-sm text-gray-300 font-sans">
-                {formatMeaningText(result.word) || '暂无详细释义'}
-              </div>
-            )}
+              )
+            })()}
           </div>
         </div>
       ) : (
@@ -371,7 +383,10 @@ export function WordLookupModal({
           </div>
           <div className="pt-3 border-t border-white/10">
             <p className="text-sm text-gray-400 leading-relaxed">
-              {lookupError || '暂未在现有词库中查询到该单词的释义。'}
+              {lookupError ||
+                (aiConfig.enabled === false || !aiConfig.apiKey?.trim()
+                  ? '离线词库未收录该词，AI 模型未配置，无法启用 AI 查询。'
+                  : '暂未在现有词库中查询到该单词的释义。')}
             </p>
           </div>
         </div>

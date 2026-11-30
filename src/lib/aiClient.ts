@@ -36,6 +36,15 @@ export function getAiConfigFingerprint(config: AiClientConfig): string {
   return `${config.enabled !== false}::${config.endpoint}::${config.model}::${config.apiKey}`
 }
 
+class UpstreamHttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'UpstreamHttpError'
+    this.status = status
+  }
+}
+
 /** 规范化拼接 chat/completions 端点 */
 export function resolveChatCompletionsUrl(rawEndpoint: string): string {
   let clean = (rawEndpoint || '').trim().replace(/\/+$/, '')
@@ -257,7 +266,7 @@ export async function streamAiChatCompletion(
         const rawText = await res.text()
         if (rawText) errMsg = rawText.slice(0, 150)
       }
-      throw new Error(errMsg)
+      throw new UpstreamHttpError(res.status, errMsg)
     }
 
     // 若远端返回的是 SSE 流或数据体
@@ -276,6 +285,10 @@ export async function streamAiChatCompletion(
   } catch (err: unknown) {
     if (signal?.aborted) {
       throw new Error('用户已中断生成')
+    }
+    // 上游已明确返回 HTTP 业务/鉴权错误（如 401/403/400），无需再走代理重复请求一次
+    if (err instanceof UpstreamHttpError) {
+      throw err
     }
 
     // 2. 直连遇到跨域 CORS 或网络拦截时，降级通过本地 Next.js 服务端路由流式代理
@@ -371,7 +384,7 @@ export async function callAiChatCompletion(
         const rawText = await res.text()
         if (rawText) errMsg = rawText.slice(0, 150)
       }
-      throw new Error(errMsg)
+      throw new UpstreamHttpError(res.status, errMsg)
     }
 
     const data = await res.json()
@@ -397,6 +410,10 @@ export async function callAiChatCompletion(
     if (signal?.aborted) {
       signal.removeEventListener('abort', abortFromCaller)
       throw new Error('用户已中断生成')
+    }
+    // 上游已明确返回 HTTP 业务/鉴权错误（如 401/403/400），无需再走代理重复请求一次
+    if (err instanceof UpstreamHttpError) {
+      throw err
     }
 
     // 若直连遇到跨域 CORS 或网络故障，自动通过本地 Next.js 服务端路由非流式代理

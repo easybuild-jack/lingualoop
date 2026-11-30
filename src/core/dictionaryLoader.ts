@@ -1,5 +1,6 @@
 import type { DictUnit, DictUnitCatalog, WordEtymology, WordExample, WordItem } from '@/types'
 import { splitIntoSyllables, isUsableSyllableSplit } from '@/lib/syllables'
+import { mergePosList } from '@/lib/wordDisplay'
 import { buildWordId } from '@/lib/wordId'
 
 /** 导入时由用户提供的字段，填了就跳过对应的自动推导 */
@@ -192,13 +193,13 @@ class DictionaryLoader {
         let posTag: any = match[1].toLowerCase()
         if (posTag === 'vt.' || posTag === 'vi.') posTag = 'v.'
         const content = match[2].trim()
-        const means = content.split(/[；;,，]/).map((m) => m.trim()).filter(Boolean)
+        const means = content.split(/[；;、,，]/).map((m) => m.trim()).filter(Boolean)
         result.push({
           pos: ['n.', 'v.', 'adj.', 'adv.', 'prep.', 'conj.'].includes(posTag) ? posTag : 'other',
           means: means.length > 0 ? means : [content || '常用释义'],
         })
       } else {
-        const means = line.split(/[；;,，]/).map((m) => m.trim()).filter(Boolean)
+        const means = line.split(/[；;、,，]/).map((m) => m.trim()).filter(Boolean)
         result.push({
           pos: 'other',
           means: means.length > 0 ? means : [line],
@@ -206,7 +207,7 @@ class DictionaryLoader {
       }
     }
 
-    return result.length > 0 ? result : [{ pos: 'other', means: ['核心词义'] }]
+    return result.length > 0 ? mergePosList(result) : [{ pos: 'other', means: ['核心词义'] }]
   }
 
   /**
