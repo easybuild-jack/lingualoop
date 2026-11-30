@@ -1,16 +1,24 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useId } from 'react'
 import {
   type RadioItem,
   type RadioCategory,
   type RadioScenario,
   RADIO_CATEGORY_LABELS,
 } from '@/resources/radioData'
-import { X, Link2, Check, AlertCircle } from 'lucide-react'
+import { X, Link2, Check, AlertCircle, Upload, FileJson, Loader2, Sparkles } from 'lucide-react'
 import { CloudVisibilityField } from '@/components/cloud/VisibilityPicker'
 import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility'
 import { isCloudSignedIn } from '@/core/cloud/config'
+import type { TranslationBook } from '@/types'
+import { useTranslateStore } from '@/store/useTranslateStore'
+import { useAiAssistantStore } from '@/store/useAiAssistantStore'
+import {
+  parseSentenceImportContent,
+  enrichIncompleteSentencesWithAi,
+  type ParsedSentenceImportResult,
+} from '@/lib/sentenceImport'
 
 function normalizeMediaUrl(raw: string): string | null {
   const value = raw.trim()
@@ -76,7 +84,7 @@ interface RadioUploadDialogProps {
 function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadDialogProps) {
   const [category, setCategory] = useState<RadioCategory>(defaultCategory)
   const [title, setTitle] = useState('')
-  const [scenario, setScenario] = useState<RadioScenario>('日常生活')
+  const [scenario, setScenario] = useState<RadioScenario>('')
   const [customScenario, setCustomScenario] = useState('')
   const [error, setError] = useState('')
   const [linkUrl, setLinkUrl] = useState('')
@@ -84,6 +92,45 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const [durationMin, setDurationMin] = useState('')
   const [durationSec, setDurationSec] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [deckFileName, setDeckFileName] = useState('')
+  const [parsedDeck, setParsedDeck] = useState<ParsedSentenceImportResult | null>(null)
+  const [deckError, setDeckError] = useState('')
+  const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null)
+  const deckFileInputId = useId()
+
+  const aiConfig = useAiAssistantStore((s) => s.aiConfig)
+  const isAiConfigured = aiConfig.enabled !== false && Boolean(aiConfig.apiKey?.trim())
+
+  const handleDeckFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setDeckError('')
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const content = typeof event.target?.result === 'string' ? event.target.result : ''
+      const parsed = parseSentenceImportContent(content, { jsonOnly: true })
+      if (parsed.error || parsed.sentences.length === 0) {
+        setParsedDeck(null)
+        setDeckFileName('')
+        setDeckError(parsed.error || '未在 JSON 文件中检测到有效句子')
+        return
+      }
+      setParsedDeck(parsed)
+      setDeckFileName(file.name)
+      if (!title.trim() && parsed.meta?.name) {
+        setTitle(parsed.meta.name)
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  const handleClearDeck = () => {
+    setParsedDeck(null)
+    setDeckFileName('')
+    setDeckError('')
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -106,31 +153,99 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
       return
     }
 
+    if (deckError) {
+      setError('请先修正或移除格式有误的句库 JSON 文件')
+      return
+    }
+
     const finalScenario = category === 'dialogue' ? (customScenario.trim() || scenario) : ''
+    if (category === 'dialogue' && !finalScenario) {
+      setError('请选择或输入所属场景分类')
+      return
+    }
 
     // 只保存链接：文件本身始终留在原地址，数据库里存 URL 字符串
     const owner = contentOwnerFor(visibility)
-    const newItem: RadioItem = {
-      id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      ...(owner !== undefined ? { accountId: owner } : {}),
-      category,
-      title: title.trim(),
-      type: 'video',
-      src: remoteUrl,
-      duration,
-      scenario: finalScenario,
-      createdAt: Date.now(),
-      playCount: 0,
-    }
+    const now = Date.now()
 
     setIsSaving(true)
-    const saved = await onAddItem(newItem)
-    setIsSaving(false)
-    if (!saved) {
-      setError('保存失败，请稍后重试')
-      return
+    setError('')
+
+    let createdBookId: string | undefined
+    try {
+      // 若上传了配套句库 JSON：不完整句子按需 AI 补全，完整 JSON 直接入库
+      if (parsedDeck && parsedDeck.sentences.length > 0) {
+        let finalSentences = parsedDeck.sentences
+        if (parsedDeck.incompleteCount > 0) {
+          const enriched = await enrichIncompleteSentencesWithAi(
+            parsedDeck.sentences,
+            parsedDeck.completeness,
+            (progress) => setEnrichProgress(progress)
+          )
+          finalSentences = enriched.sentences
+          setEnrichProgress(null)
+        }
+
+        const linkedScenario =
+          category === 'phrases'
+            ? '常用短语'
+            : category === 'dialogue'
+              ? finalScenario || '日常生活'
+              : '日常生活'
+
+        const bookId = `radio_book_${now}_${Math.random().toString(36).slice(2, 6)}`
+        const newBook: TranslationBook = {
+          id: bookId,
+          ...(owner !== undefined ? { accountId: owner } : {}),
+          name: title.trim(),
+          description:
+            parsedDeck.meta?.description ||
+            `配套听力视频《${title.trim()}》的翻译练习句库，共 ${finalSentences.length} 句`,
+          category: 'custom',
+          scenario: linkedScenario,
+          isCustom: true,
+          totalSentences: finalSentences.length,
+          sentences: finalSentences,
+          createdAt: now,
+          updatedAt: now,
+        }
+
+        const bookSaved = await useTranslateStore.getState().addCustomBook(newBook, { select: false })
+        if (!bookSaved) {
+          setError('配套翻译句库保存失败，请稍后重试')
+          return
+        }
+        createdBookId = bookId
+      }
+
+      const newItem: RadioItem = {
+        id: `custom_${now}_${Math.random().toString(36).substring(2, 6)}`,
+        ...(owner !== undefined ? { accountId: owner } : {}),
+        category,
+        title: title.trim(),
+        type: 'video',
+        src: remoteUrl,
+        duration,
+        scenario: finalScenario,
+        ...(createdBookId ? { translationBookId: createdBookId } : {}),
+        createdAt: now,
+        playCount: 0,
+      }
+
+      const saved = await onAddItem(newItem)
+      if (!saved) {
+        // 视频保存失败时回滚已创建的配套句库，避免产生孤立句库
+        if (createdBookId) {
+          await useTranslateStore.getState().deleteCustomBook(createdBookId)
+        }
+        setError('保存失败，请稍后重试')
+        return
+      }
+      onClose()
+    } finally {
+      setEnrichProgress(null)
+      setIsSaving(false)
     }
-    onClose()
   }
 
   return (
@@ -148,8 +263,10 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="size-4" />
           </button>
@@ -174,8 +291,12 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
                 <button
                   type="button"
                   key={cat}
-                  onClick={() => setCategory(cat)}
-                  className={`h-9 rounded-lg text-xs font-medium transition-all cursor-pointer border ${category === cat
+                  disabled={isSaving}
+                  onClick={() => {
+                    setCategory(cat)
+                    if (error) setError('')
+                  }}
+                  className={`h-9 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${category === cat
                     ? 'bg-primary/20 border-primary text-primary'
                     : 'bg-card/60 border-border/60 text-muted-foreground hover:text-foreground'
                     }`}
@@ -209,7 +330,45 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
                 ? '支持 MP4 / WebM / MOV 直链地址，保存后写入云端数据库。'
                 : '支持 MP4 / WebM / MOV 直链地址，需以 http:// 或 https:// 开头。'}
             </p>
-            <CloudVisibilityField value={visibility} onChange={setVisibility} label="保存为" className="mt-3" />
+          </div>
+
+          {/* 保存为 + 视频时长 并排展示，紧凑省空间 */}
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+            <CloudVisibilityField value={visibility} onChange={setVisibility} label="资料归属" />
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
+                视频时长 <span className="text-primary">*</span>
+              </label>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={durationMin}
+                  onChange={(e) => setDurationMin(e.target.value)}
+                  placeholder="0"
+                  aria-label="分钟"
+                  className="w-20 h-9 px-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
+                />
+                <span>分</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={59}
+                  value={durationSec}
+                  onChange={(e) => setDurationSec(e.target.value)}
+                  placeholder="0"
+                  aria-label="秒"
+                  className="w-20 h-9 px-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
+                />
+                <span>秒</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                视频链接无法自动读取时长，请填写实际时长。
+              </p>
+            </div>
           </div>
 
           {/* 视频名称 */}
@@ -226,59 +385,120 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             />
           </div>
 
-          {/* 视频时长：与视频一起保存，列表与统计直接使用 */}
-          <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
-              视频时长 <span className="text-primary">*</span>
-            </label>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={durationMin}
-                onChange={(e) => setDurationMin(e.target.value)}
-                placeholder="0"
-                aria-label="分钟"
-                className="w-20 h-9 px-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
-              />
-              <span>分</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={59}
-                value={durationSec}
-                onChange={(e) => setDurationSec(e.target.value)}
-                placeholder="0"
-                aria-label="秒"
-                className="w-20 h-9 px-3 rounded-xl bg-card border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
-              />
-              <span>秒</span>
+          {/* 配套翻译句库（可选 · 仅上传 JSON 文件） */}
+          <div className="pt-3 border-t border-border/60">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-foreground">
+                配套翻译句库 <span className="text-muted-foreground font-normal">（可选 · JSON）</span>
+              </label>
+              {parsedDeck && (
+                <button
+                  type="button"
+                  onClick={handleClearDeck}
+                  disabled={isSaving}
+                  className="text-xs text-muted-foreground hover:text-destructive transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  移除文件
+                </button>
+              )}
             </div>
-            <p className="mt-1.5 text-[12px] text-muted-foreground">
-              视频链接无法自动读取时长，请填写实际时长。
-            </p>
+
+            <input
+              id={deckFileInputId}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleDeckFileChange}
+              disabled={isSaving}
+              className="hidden"
+            />
+
+            {!parsedDeck ? (
+              <label
+                htmlFor={deckFileInputId}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/60 bg-card/50 hover:bg-card transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <FileJson className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-foreground truncate">
+                      点击选择句库 JSON 文件
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      上传后自动与该视频联动，播放页可直接「去练翻译」；不选则不上传
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted text-xs text-foreground font-medium">
+                  <Upload className="size-3" />
+                  <span>选择</span>
+                </span>
+              </label>
+            ) : (
+              <div className="p-3 rounded-xl border border-primary/30 bg-primary/[0.06] space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileJson className="size-4 text-primary shrink-0" />
+                    <span className="text-xs font-medium text-foreground truncate">{deckFileName}</span>
+                    <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono">
+                      {parsedDeck.sentences.length} 句
+                    </span>
+                  </div>
+                  <label
+                    htmlFor={deckFileInputId}
+                    className="shrink-0 text-[11px] text-primary hover:underline cursor-pointer"
+                  >
+                    重新选择
+                  </label>
+                </div>
+
+                {parsedDeck.incompleteCount === 0 ? (
+                  <p className="text-[11px] text-emerald-500 flex items-center gap-1">
+                    <Check className="size-3 shrink-0" />
+                    <span>检测到完整 JSON 句库结构，保存时将直接入库（无需 AI 处理）</span>
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-amber-500 flex items-center gap-1">
+                    <Sparkles className="size-3 shrink-0" />
+                    <span>
+                      {isAiConfigured
+                        ? `其中 ${parsedDeck.incompleteCount} 句结构不完整，保存时将自动调用 AI 补全核心词与语法`
+                        : `其中 ${parsedDeck.incompleteCount} 句缺少完整语法标注（未配置 AI，将按基础规则直接入库）`}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {deckError && (
+              <p className="mt-1.5 text-xs text-destructive flex items-center gap-1.5">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>{deckError}</span>
+              </p>
+            )}
           </div>
 
-          {/* 场景分类：仅「场景对话」可填；其他模块保留同样高度的占位，切换模块时弹窗不会跳动 */}
+          {/* 场景分类：仅「场景对话」可填；放最底部以 invisible 占位，切换 Tab 既无中间空洞也不改变弹框高度 */}
           <div
-            className={category === 'dialogue' ? undefined : 'invisible'}
+            className={category === 'dialogue' ? undefined : 'invisible pointer-events-none'}
             aria-hidden={category !== 'dialogue'}
           >
             <label className="block text-xs font-semibold text-foreground mb-1.5">
-              所属场景分类
+              所属场景分类 <span className="text-primary">*</span>
             </label>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {COMMON_SCENARIOS.map((sc) => (
                 <button
                   type="button"
                   key={sc}
+                  tabIndex={category === 'dialogue' ? 0 : -1}
                   onClick={() => {
                     setScenario(sc)
                     setCustomScenario('')
+                    if (error) setError('')
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs transition-all cursor-pointer border ${scenario === sc && !customScenario
+                  className={`px-2.5 py-1 rounded-lg text-xs transition-colors cursor-pointer border ${scenario === sc && !customScenario
                     ? 'bg-primary/20 border-primary text-primary font-semibold'
                     : 'bg-card/60 border-border/60 text-muted-foreground hover:text-foreground'
                     }`}
@@ -289,8 +509,12 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             </div>
             <input
               type="text"
+              tabIndex={category === 'dialogue' ? 0 : -1}
               value={customScenario}
-              onChange={(e) => setCustomScenario(e.target.value)}
+              onChange={(e) => {
+                setCustomScenario(e.target.value)
+                if (error) setError('')
+              }}
               placeholder="或者输入自定义场景名称..."
               className="w-full h-8 px-3 rounded-xl bg-card border border-border/80 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60"
             />
@@ -302,7 +526,8 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-50"
           >
             取消
           </button>
@@ -312,8 +537,21 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             disabled={isSaving}
             className="flex items-center gap-1.5 h-9 px-4 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-60"
           >
-            <Check className="size-3.5" />
-            <span>保存并播放</span>
+            {isSaving ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>
+                  {enrichProgress
+                    ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
+                    : '保存中…'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Check className="size-3.5" />
+                <span>保存并播放</span>
+              </>
+            )}
           </button>
         </div>
       </div>

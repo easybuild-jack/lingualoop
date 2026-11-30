@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useId } from 'react'
+import React, { useState, useId, useMemo } from 'react'
 import {
   X,
   Upload,
@@ -9,9 +9,14 @@ import {
   HelpCircle,
   Sparkles,
   BookPlus,
+  Loader2,
 } from 'lucide-react'
-import { parseCustomSentenceText } from '@/lib/sentenceParser'
+import {
+  parseSentenceImportContent,
+  enrichIncompleteSentencesWithAi,
+} from '@/lib/sentenceImport'
 import { useTranslateStore } from '@/store/useTranslateStore'
+import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 import type { TranslationBook } from '@/types'
 import { CloudVisibilityField } from '@/components/cloud/VisibilityPicker'
 import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility'
@@ -29,15 +34,21 @@ export function TranslateImportModal() {
   const [rawText, setRawText] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [visibility, setVisibility] = useState<ContentVisibility>('personal')
+  const [isSaving, setIsSaving] = useState(false)
+  const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null)
   const fileInputId = useId()
+  const aiConfig = useAiAssistantStore((s) => s.aiConfig)
+  const isAiConfigured = aiConfig.enabled !== false && Boolean(aiConfig.apiKey?.trim())
+
+  // 实时解析统计（兼容 JSON 完整/半完整句库 与 传统纯文本/CSV）
+  const parsedResult = useMemo(() => parseSentenceImportContent(rawText), [rawText])
+  const parsedSentences = parsedResult.sentences
 
   if (!isImportModalOpen) return null
 
-  // 实时解析统计
-  const parsedSentences = rawText.trim() ? parseCustomSentenceText(rawText) : []
-
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
 
     const reader = new FileReader()
@@ -45,9 +56,17 @@ export function TranslateImportModal() {
       const content = event.target?.result as string
       if (content) {
         setRawText(content)
+        setErrorMsg('')
+        const preview = parseSentenceImportContent(content)
         if (!bookName) {
-          const autoName = file.name.replace(/\.[^/.]+$/, '')
+          const autoName = preview.meta?.name || file.name.replace(/\.[^/.]+$/, '')
           setBookName(autoName)
+        }
+        if (preview.meta?.scenario) {
+          const allowed = ['常用短语', '日常生活', '职场商务', '旅游出行', '餐饮美食', '购物消费', '工作常用']
+          if (allowed.includes(preview.meta.scenario)) {
+            setSelectedScenario(preview.meta.scenario)
+          }
         }
       }
     }
@@ -64,36 +83,66 @@ export function TranslateImportModal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isSaving) return
+    if (parsedResult.error) {
+      setErrorMsg(parsedResult.error)
+      return
+    }
     if (!parsedSentences.length) {
       setErrorMsg('未检测到有效的句子，请检查格式后重试')
       return
     }
 
-    const finalName = bookName.trim() || `自定义练习句集 (${new Date().toLocaleDateString()})`
+    const finalName =
+      bookName.trim() ||
+      parsedResult.meta?.name ||
+      `自定义练习句集 (${new Date().toLocaleDateString()})`
 
-    const owner = contentOwnerFor(selectedScenario === '工作常用' ? 'personal' : visibility)
-    const newBook: TranslationBook = {
-      id: `custom_book_${Date.now()}`,
-      ...(owner !== undefined ? { accountId: owner } : {}),
-      name: finalName,
-      description: `用户自主导入的练习题库，共 ${parsedSentences.length} 句`,
-      category: 'custom',
-      scenario: selectedScenario,
-      isCustom: true,
-      totalSentences: parsedSentences.length,
-      sentences: parsedSentences,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    }
-
-    if (!(await addCustomBook(newBook))) {
-      setErrorMsg('保存到数据库失败，请稍后重试')
-      return
-    }
-    setImportModalOpen(false)
-    setRawText('')
-    setBookName('')
+    setIsSaving(true)
     setErrorMsg('')
+    try {
+      // 完整 JSON 直接入库，不完整句子按需调用 AI 补全核心词与语法
+      let finalSentences = parsedSentences
+      if (parsedResult.incompleteCount > 0) {
+        const enriched = await enrichIncompleteSentencesWithAi(
+          parsedSentences,
+          parsedResult.completeness,
+          (progress) => setEnrichProgress(progress)
+        )
+        finalSentences = enriched.sentences
+        setEnrichProgress(null)
+      }
+
+      const owner = contentOwnerFor(selectedScenario === '工作常用' ? 'personal' : visibility)
+      const now = Date.now()
+      const newBook: TranslationBook = {
+        id: `custom_book_${now}`,
+        ...(owner !== undefined ? { accountId: owner } : {}),
+        name: finalName,
+        description:
+          parsedResult.meta?.description ||
+          `用户自主导入的练习题库，共 ${finalSentences.length} 句`,
+        category: 'custom',
+        scenario: selectedScenario,
+        isCustom: true,
+        totalSentences: finalSentences.length,
+        sentences: finalSentences,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      if (!(await addCustomBook(newBook))) {
+        setErrorMsg('保存到数据库失败，请稍后重试')
+        return
+      }
+      setImportModalOpen(false)
+      setRawText('')
+      setBookName('')
+      setErrorMsg('')
+    } finally {
+      setEnrichProgress(null)
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -118,7 +167,8 @@ export function TranslateImportModal() {
           <button
             type="button"
             onClick={() => setImportModalOpen(false)}
-            className="size-8 rounded-md inline-flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="size-8 rounded-md inline-flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="size-4" />
           </button>
@@ -162,7 +212,7 @@ export function TranslateImportModal() {
           </div>
 
           {selectedScenario !== '工作常用' && (
-            <CloudVisibilityField value={visibility} onChange={setVisibility} label="保存为" />
+            <CloudVisibilityField value={visibility} onChange={setVisibility} label="资料归属" />
           )}
 
           {/* 文本内容输入与文件上传 */}
@@ -186,12 +236,12 @@ export function TranslateImportModal() {
                   className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
                 >
                   <Upload className="size-3" />
-                  <span>选择文件 (.txt/.csv)</span>
+                  <span>选择文件 (.json/.txt/.csv)</span>
                 </label>
                 <input
                   id={fileInputId}
                   type="file"
-                  accept=".txt,.csv"
+                  accept=".json,.txt,.csv,application/json"
                   onChange={handleFileUpload}
                   className="hidden"
                 />
@@ -205,8 +255,9 @@ export function TranslateImportModal() {
                 setRawText(e.target.value)
                 setErrorMsg('')
               }}
-              placeholder={`格式示例：\nThe quick brown fox jumps over the lazy dog. | 敏捷的棕色狐狸跃过了懒狗。\nKnowledge is power. | 知识就是力量。`}
-              className="w-full p-3 rounded-md bg-transparent border border-border focus:border-primary focus:outline-none text-xs sm:text-sm font-mono leading-relaxed text-foreground placeholder:text-muted-foreground/50 resize-none custom-scrollbar"
+              disabled={isSaving}
+              placeholder={`支持 JSON（完整句库对象或句子数组）或纯文本：\nThe quick brown fox jumps over the lazy dog. | 敏捷的棕色狐狸跃过了懒狗。\nKnowledge is power. | 知识就是力量。`}
+              className="w-full p-3 rounded-md bg-transparent border border-border focus:border-primary focus:outline-none text-xs sm:text-sm font-mono leading-relaxed text-foreground placeholder:text-muted-foreground/50 resize-none custom-scrollbar disabled:opacity-60"
             />
           </div>
 
@@ -215,18 +266,32 @@ export function TranslateImportModal() {
             <div className="text-xs text-primary space-y-1">
               <div className="flex items-center gap-1.5 font-medium">
                 <Check className="size-3.5" />
-                <span>成功识别 {parsedSentences.length} 条练习语句</span>
+                <span>
+                  成功识别 {parsedSentences.length} 条练习语句
+                  {parsedResult.format === 'json' ? '（JSON 格式）' : ''}
+                </span>
               </div>
+              {parsedResult.incompleteCount === 0 ? (
+                <p className="text-[12px] text-emerald-500">
+                  数据结构完整，保存时将直接入库（无需 AI 补全）
+                </p>
+              ) : (
+                <p className="text-[12px] text-amber-500">
+                  {isAiConfigured
+                    ? `其中 ${parsedResult.incompleteCount} 句缺少完整语法/核心词标注，保存时将自动调用 AI 补全`
+                    : `其中 ${parsedResult.incompleteCount} 句缺少完整语法标注（未配置 AI，将按基础规则直接入库）`}
+                </p>
+              )}
               <p className="text-[12px] text-muted-foreground truncate">
                 首句预览：{parsedSentences[0].sentenceEn} ({parsedSentences[0].sentenceZh})
               </p>
             </div>
           )}
 
-          {errorMsg && (
+          {(errorMsg || parsedResult.error) && (
             <div className="text-xs text-destructive flex items-center gap-2">
               <AlertCircle className="size-4 shrink-0" />
-              <span>{errorMsg}</span>
+              <span>{errorMsg || parsedResult.error}</span>
             </div>
           )}
 
@@ -236,9 +301,9 @@ export function TranslateImportModal() {
               <HelpCircle className="size-3" />
               <span>支持的格式</span>
             </p>
-            <p>1. 竖线分隔：<code>英文句子 | 中文翻译</code> (推荐)</p>
-            <p>2. 制表符/破折号：<code>英文句子 ---- 中文翻译</code> 或 Excel 复制的 Tab 文本</p>
-            <p>3. CSV 逗号分隔：<code>英文原句, 中文翻译</code></p>
+            <p>1. JSON 句库：完整句库对象（含 <code>sentences</code>）或句子数组，结构完整时直接入库无需 AI</p>
+            <p>2. 竖线分隔：<code>英文句子 | 中文翻译</code>（不完整数据已配 AI 时自动补全语法与核心词）</p>
+            <p>3. 制表符/破折号/CSV：<code>英文句子 ---- 中文翻译</code>、Tab 或逗号分隔文本</p>
           </div>
         </form>
 
@@ -247,25 +312,39 @@ export function TranslateImportModal() {
           <button
             type="button"
             onClick={() => setImportModalOpen(false)}
-            className="h-8 px-3 rounded-md text-[14px] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="h-8 px-3 rounded-md text-[14px] hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
           >
             取消
           </button>
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!parsedSentences.length}
+            disabled={!parsedSentences.length || Boolean(parsedResult.error) || isSaving}
             className={`h-8 px-3 rounded-md text-[14px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
-              parsedSentences.length
+              parsedSentences.length && !parsedResult.error && !isSaving
                 ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                 : 'bg-muted text-muted-foreground/50 cursor-not-allowed'
             }`}
           >
-            <span>保存并立即练习</span>
-            {parsedSentences.length > 0 && (
-              <span className="text-[12px] font-mono opacity-70">
-                {parsedSentences.length}
-              </span>
+            {isSaving ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>
+                  {enrichProgress
+                    ? `AI 补全中 (${enrichProgress.done}/${enrichProgress.total})…`
+                    : '保存中…'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>保存并立即练习</span>
+                {parsedSentences.length > 0 && (
+                  <span className="text-[12px] font-mono opacity-70">
+                    {parsedSentences.length}
+                  </span>
+                )}
+              </>
             )}
           </button>
         </div>

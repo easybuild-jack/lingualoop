@@ -6,6 +6,7 @@ import {
   type RadioItem,
   type PlayMode,
 } from '@/resources/radioData'
+import { useTranslateStore } from '@/store/useTranslateStore'
 import {
   Play,
   Pause,
@@ -68,6 +69,11 @@ export function RadioMainPlayer({
   videoRef,
   audioRef,
 }: RadioMainPlayerProps) {
+  const linkedBookId = item?.translationBookId
+  const hasLinkedBook = useTranslateStore((s) =>
+    Boolean(linkedBookId && s.books.some((b) => b.id === linkedBookId))
+  )
+
   if (!item) {
     return (
       <div className="h-96 rounded-lg border border-dashed border-border flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
@@ -132,7 +138,7 @@ export function RadioMainPlayer({
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{item.description}</p>
           )}
         </div>
-        {item.translationBookId && (
+        {item.translationBookId && hasLinkedBook && (
           <Link
             href={`/translate?book=${encodeURIComponent(item.translationBookId)}`}
             className="shrink-0 self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-[14px] font-medium transition-colors"

@@ -61,7 +61,7 @@ interface TranslateState {
   playWordAudio: (word?: string, customRate?: number) => void
   stopSentenceAudio: () => void
   /** 云模式下先写数据库，失败时提示并返回 false，页面状态不变 */
-  addCustomBook: (book: TranslationBook) => Promise<boolean>
+  addCustomBook: (book: TranslationBook, options?: { select?: boolean }) => Promise<boolean>
   deleteCustomBook: (bookId: string) => Promise<boolean>
   /** 云模式下实时从数据库重新拉取最新自定义句库（无数据库时跳过） */
   refreshCloudBooks: () => Promise<void>
@@ -275,7 +275,7 @@ export const useTranslateStore = create<TranslateState>()(
         set({ isSpeaking: false })
       },
 
-      addCustomBook: async (book: TranslationBook) => {
+      addCustomBook: async (book: TranslationBook, options?: { select?: boolean }) => {
         if (isCloudMode()) {
           try {
             await getRepositories().translate.putBook(book)
@@ -284,8 +284,12 @@ export const useTranslateStore = create<TranslateState>()(
             return false
           }
         }
+        const shouldSelect = options?.select !== false
         set((state) => {
           const filtered = state.books.filter((b) => b.id !== book.id)
+          if (!shouldSelect) {
+            return { books: [...filtered, book] }
+          }
           return {
             books: [...filtered, book],
             currentBookId: book.id,
@@ -310,6 +314,9 @@ export const useTranslateStore = create<TranslateState>()(
         set((state) => {
           const filtered = state.books.filter((b) => b.id !== bookId)
           const nextBooks = filtered.length > 0 ? filtered : DEFAULT_TRANSLATION_BOOKS
+          if (state.currentBookId !== bookId) {
+            return { books: nextBooks }
+          }
           return {
             books: nextBooks,
             currentBookId: nextBooks[0]?.id || '',

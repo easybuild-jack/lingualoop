@@ -149,7 +149,7 @@ export function ReadingUploadModal({
             placeholder="例如：The Art of Slow Reading · 慢读的艺术"
             className="w-full h-9 px-3 rounded-md border border-border bg-muted text-sm text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary transition-colors"
           />
-          <CloudVisibilityField value={visibility} onChange={setVisibility} label="保存为" className="mt-3" />
+          <CloudVisibilityField value={visibility} onChange={setVisibility} label="资料归属" className="mt-3" />
         </div>
 
         {/* 规定格式说明卡片 */}
