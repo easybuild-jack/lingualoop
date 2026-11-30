@@ -123,18 +123,40 @@ export function cleanIpaToken(raw?: string): string {
   return raw.replace(/^\/+|\/+$/g, '').trim()
 }
 
+/**
+ * 为整句英文自动生成逐词对应的音标字符串（空格分隔），
+ * 同时返回未能从本地词典或功能词表命中的词列表（用于按需 AI 补全）。
+ */
+export function analyzeSentenceIpa(
+  sentenceEn: string,
+  extraWordIpaMap?: Record<string, string>
+): { ipa: string; missingWords: string[] } {
+  const tokens = sentenceEn.trim().split(/\s+/).filter(Boolean)
+  const missingSet = new Set<string>()
+  const ipas = tokens.map((token) => {
+    const clean = token.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
+    if (!clean) return ''
+    const fromExtra = extraWordIpaMap?.[clean]
+    if (fromExtra) return cleanIpaToken(fromExtra)
+    const fromDict = dictionaryLoader.getLocalPhoneticSync(clean)
+    if (fromDict) return cleanIpaToken(fromDict)
+    const fromFunc = COMMON_FUNCTION_WORD_IPA[clean]
+    if (fromFunc) return fromFunc
+    // 只有包含英文字母的词才视为缺失音标（纯标点/数字忽略）
+    if (/[a-z]/.test(clean)) {
+      missingSet.add(clean)
+    }
+    return clean
+  })
+  return {
+    ipa: ipas.join(' '),
+    missingWords: Array.from(missingSet),
+  }
+}
+
 /** 为整句英文自动生成逐词对应的音标字符串（空格分隔） */
 export function generateSentenceIpa(sentenceEn: string): string {
-  const tokens = sentenceEn.trim().split(/\s+/).filter(Boolean)
-  return tokens
-    .map((token) => {
-      const clean = token.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
-      if (!clean) return ''
-      const fromDict = dictionaryLoader.getLocalPhoneticSync(clean)
-      if (fromDict) return fromDict
-      return COMMON_FUNCTION_WORD_IPA[clean] || clean
-    })
-    .join(' ')
+  return analyzeSentenceIpa(sentenceEn).ipa
 }
 
 /**
