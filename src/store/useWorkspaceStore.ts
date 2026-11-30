@@ -30,6 +30,7 @@ export type SettingsTabId =
   | 'ai'
   | 'tts'
   | 'asr'
+  | 'storage'
   | 'sync'
   | 'dictionary'
 
