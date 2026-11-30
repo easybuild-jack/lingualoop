@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useId, useRef } from 'react'
+import React, { useState, useId, useRef, useEffect } from 'react'
 import {
   type RadioItem,
   type RadioCategory,
@@ -116,6 +116,8 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const [sourceMode, setSourceMode] = useState<'link' | 'upload'>('link')
   const [linkUrl, setLinkUrl] = useState('')
   const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [uploadedUrl, setUploadedUrl] = useState('')
+  const [uploadError, setUploadError] = useState('')
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const uploadAbortRef = useRef<AbortController | null>(null)
   const videoFileInputId = useId()
@@ -136,12 +138,64 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const storageMeta = OBJECT_STORAGE_PROVIDER_META[storageConfig.provider]
   const setSettingsModalOpen = useWorkspaceStore((s) => s.setSettingsModalOpen)
 
+  // 组件卸载时中止未完成的上传
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort()
+    }
+  }, [])
+
+  const startUploadFile = async (file: File) => {
+    uploadAbortRef.current?.abort()
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+
+    setUploadedUrl('')
+    setUploadError('')
+    setUploadProgress(0)
+
+    try {
+      const uploaded = await uploadVideoToObjectStorage(storageConfig, file, {
+        onProgress: (pct) => setUploadProgress(pct),
+        signal: controller.signal,
+      })
+      if (uploadAbortRef.current === controller) {
+        setUploadedUrl(uploaded.url)
+      }
+    } catch (uploadErr) {
+      if (uploadAbortRef.current === controller && !controller.signal.aborted) {
+        setUploadError(uploadErr instanceof Error ? uploadErr.message : '视频上传失败，请稍后重试')
+      }
+    } finally {
+      if (uploadAbortRef.current === controller) {
+        uploadAbortRef.current = null
+        setUploadProgress(null)
+      }
+    }
+  }
+
+  const handleCancelUpload = () => {
+    uploadAbortRef.current?.abort()
+    uploadAbortRef.current = null
+    setUploadProgress(null)
+  }
+
+  const handleRemoveVideoFile = () => {
+    handleCancelUpload()
+    setVideoFile(null)
+    setUploadedUrl('')
+    setUploadError('')
+  }
+
   const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
 
+    handleCancelUpload()
     setVideoFile(file)
+    setUploadedUrl('')
+    setUploadError('')
     if (error) setError('')
 
     if (!title.trim()) {
@@ -190,7 +244,7 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (isSaving) return
+    if (isSaving || uploadProgress !== null) return
 
     let remoteUrl: string | null = null
     if (sourceMode === 'link') {
@@ -208,6 +262,11 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
         setError('请先选择要上传的本地视频文件')
         return
       }
+      if (!uploadedUrl) {
+        setError(uploadError || '请先等待视频上传完成后再保存')
+        return
+      }
+      remoteUrl = uploadedUrl
     }
 
     if (!title.trim()) {
@@ -240,30 +299,6 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
 
     let createdBookId: string | undefined
     try {
-      // 若为直传模式：先浏览器直传视频至阿里云 OSS / 腾讯云 COS 获取播放直链
-      if (sourceMode === 'upload' && videoFile) {
-        const controller = new AbortController()
-        uploadAbortRef.current = controller
-        setUploadProgress(0)
-        try {
-          const uploaded = await uploadVideoToObjectStorage(storageConfig, videoFile, {
-            onProgress: (pct) => setUploadProgress(pct),
-            signal: controller.signal,
-          })
-          remoteUrl = uploaded.url
-        } catch (uploadErr) {
-          setError(uploadErr instanceof Error ? uploadErr.message : '视频上传失败，请稍后重试')
-          return
-        } finally {
-          uploadAbortRef.current = null
-          setUploadProgress(null)
-        }
-      }
-
-      if (!remoteUrl) {
-        setError('未获取到有效的视频地址')
-        return
-      }
       // 若上传了配套句库 JSON：不完整句子按需 AI 补全，完整 JSON 直接入库
       if (parsedDeck && parsedDeck.sentences.length > 0) {
         let finalSentences = parsedDeck.sentences
@@ -348,7 +383,7 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-fadeIn select-none">
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-xl bg-sidebar border border-border shadow-xl overflow-hidden">
+      <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-sidebar border border-border shadow-xl overflow-hidden">
         {/* 顶部标题栏 */}
         <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-border/60">
           <div className="flex items-center gap-2.5">
@@ -534,14 +569,32 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
                           {formatFileSize(videoFile.size)}
                         </span>
                       </div>
-                      {!isSaving && (
+                      {uploadProgress !== null ? (
+                        <button
+                          type="button"
+                          onClick={handleCancelUpload}
+                          className="shrink-0 text-[11px] text-muted-foreground hover:text-destructive cursor-pointer"
+                        >
+                          取消上传
+                        </button>
+                      ) : !isSaving && (
                         <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                          {!uploadedUrl && (
+                            <button
+                              type="button"
+                              onClick={() => void startUploadFile(videoFile)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors cursor-pointer"
+                            >
+                              <CloudUpload className="size-3" />
+                              <span>{uploadError ? '重新上传' : '确认上传'}</span>
+                            </button>
+                          )}
                           <label htmlFor={videoFileInputId} className="text-primary hover:underline cursor-pointer">
                             更换
                           </label>
                           <button
                             type="button"
-                            onClick={() => setVideoFile(null)}
+                            onClick={handleRemoveVideoFile}
                             className="text-muted-foreground hover:text-destructive cursor-pointer"
                           >
                             移除
@@ -559,12 +612,24 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
                           />
                         </div>
                         <p className="text-[11px] text-primary font-mono">
-                          正在直传至 {storageMeta.name}… {uploadProgress}%
+                          正在直传至 {storageMeta.name}… {uploadProgress}%（上传中可继续填写下方信息）
                         </p>
                       </div>
+                    ) : uploadedUrl ? (
+                      <p className="text-[11px] text-emerald-500 flex items-center gap-1 truncate">
+                        <Check className="size-3 shrink-0" />
+                        <span className="truncate">
+                          已上传至 {storageMeta.name}，填写信息后点「保存」入库
+                        </span>
+                      </p>
+                    ) : uploadError ? (
+                      <p className="text-[11px] text-destructive flex items-center gap-1">
+                        <AlertCircle className="size-3 shrink-0" />
+                        <span>{uploadError}</span>
+                      </p>
                     ) : (
                       <p className="text-[11px] text-muted-foreground">
-                        将直传至 <span className="text-foreground font-medium">{storageMeta.name}</span>，上传后自动生成播放地址。
+                        文件已选中，核对无误后点击右侧「确认上传」直传至 {storageMeta.name}。
                       </p>
                     )}
                   </div>
@@ -767,38 +832,38 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
           <button
             type="button"
             onClick={() => {
-              if (uploadAbortRef.current) {
-                uploadAbortRef.current.abort()
-                return
-              }
+              handleCancelUpload()
               onClose()
             }}
-            disabled={isSaving && uploadProgress === null}
+            disabled={isSaving}
             className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-50"
           >
-            {uploadProgress !== null ? '取消上传' : '取消'}
+            取消
           </button>
           <button
             type="button"
             onClick={(e) => void handleSubmit(e)}
-            disabled={isSaving}
-            className="flex items-center gap-1.5 h-9 px-4 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-60"
+            disabled={isSaving || uploadProgress !== null || (sourceMode === 'upload' && !uploadedUrl)}
+            className="flex items-center gap-1.5 h-9 px-4 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {isSaving ? (
+            {uploadProgress !== null ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>上传视频 {uploadProgress}%…</span>
+              </>
+            ) : isSaving ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" />
                 <span>
-                  {uploadProgress !== null
-                    ? `上传视频 ${uploadProgress}%…`
-                    : enrichProgress
-                      ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
-                      : '保存中…'}
+                  {enrichProgress
+                    ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
+                    : '保存中…'}
                 </span>
               </>
             ) : (
               <>
                 <Check className="size-3.5" />
-                <span>{sourceMode === 'upload' ? '上传并播放' : '保存并播放'}</span>
+                <span>保存</span>
               </>
             )}
           </button>

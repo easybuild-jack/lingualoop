@@ -711,8 +711,8 @@ export default function RadioPage() {
     setItems((prev) => [newItem, ...prev])
     setLastCategoryTab(newItem.category)
     setCurrentId(newItem.id)
-    setIsPlaying(true)
-    setActiveTab('player')
+    setIsPlaying(false)
+    setActiveTab(newItem.category)
     return true
   }
 
