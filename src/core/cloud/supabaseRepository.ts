@@ -383,6 +383,7 @@ interface RadioRow {
   description: string | null
   transcript: string | null
   translation: string | null
+  translation_book_id?: string | null
   created_at: number
 }
 
@@ -400,6 +401,7 @@ function radioFromRow(row: RadioRow): RadioItem {
     description: row.description ?? undefined,
     transcript: row.transcript ?? undefined,
     translation: row.translation ?? undefined,
+    translationBookId: row.translation_book_id ?? undefined,
     createdAt: row.created_at,
     playCount: 0,
   }
@@ -419,6 +421,7 @@ function radioToRow(item: RadioItem) {
       description: item.description ?? null,
       transcript: item.transcript ?? null,
       translation: item.translation ?? null,
+      translation_book_id: item.translationBookId ?? null,
       created_at: item.createdAt || Date.now(),
       updated_at: Date.now(),
     },
@@ -723,12 +726,19 @@ const translate: TranslateRepository = {
     if (error) fail(error, '保存自定义句库失败')
   },
   async deleteBook(bookId) {
+    const me = accountId()
     const { error } = await client()
       .from('translate_books')
       .delete()
       .eq('id', bookId)
-      .or(visibleTo(accountId()))
+      .or(visibleTo(me))
     if (error) fail(error, '删除自定义句库失败')
+    // 清理引用该句库的视频关联字段，避免残留死链（即便数据库未建外键也能保持一致）
+    await client()
+      .from('radio_items')
+      .update({ translation_book_id: null, updated_at: Date.now() })
+      .eq('translation_book_id', bookId)
+      .or(visibleTo(me))
   },
   async getState() {
     const { data, error } = await client()
