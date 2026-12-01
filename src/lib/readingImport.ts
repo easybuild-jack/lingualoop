@@ -328,6 +328,7 @@ export async function enrichReadingArticleWithAi(
   const result = parsed.paragraphs.map((para) => para.map((s) => ({ ...s })))
   const fastConfig = resolveFastEnrichConfig(aiConfig)
   const BATCH_SIZE = 8
+  const sessionWordIpaMap: Record<string, string> = {}
   let enrichedCount = 0
   let failedCount = 0
 
@@ -337,13 +338,32 @@ export async function enrichReadingArticleWithAi(
     const batch = targets.slice(offset, offset + BATCH_SIZE)
     const payload = batch.map((item, localIdx) => {
       const sentence = result[item.pIdx][item.sIdx]
+      const unresolvedWords = item.status.missingWords.filter((w) => !sessionWordIpaMap[w])
       return {
         index: localIdx,
         en: sentence.en,
         needsZh: item.status.needsZh,
-        missingWords: item.status.missingWords,
+        missingWords: unresolvedWords,
       }
     })
+
+    // 若本批所有句子的译文已齐且缺失词均已被前面批次补出，直接本地合并跳过请求
+    const needsRequest = payload.some((p) => p.needsZh || p.missingWords.length > 0)
+    if (!needsRequest) {
+      for (const item of batch) {
+        const orig = result[item.pIdx][item.sIdx]
+        result[item.pIdx][item.sIdx] = {
+          ...orig,
+          ipa: analyzeSentenceIpa(orig.en, sessionWordIpaMap).ipa,
+        }
+        enrichedCount += 1
+      }
+      onProgress?.({
+        done: Math.min(offset + batch.length, targets.length),
+        total: targets.length,
+      })
+      continue
+    }
 
     const messages: AiChatMessage[] = [
       { role: 'system', content: READING_ENRICH_SYSTEM_PROMPT },
@@ -377,20 +397,24 @@ export async function enrichReadingArticleWithAi(
             nextZh = row.zh.trim()
           }
 
-          let nextIpa = orig.ipa
           if (item.status.missingWords.length > 0 && isRecord(row.wordIpa)) {
-            const extraMap: Record<string, string> = {}
             for (const [word, rawIpa] of Object.entries(row.wordIpa)) {
               if (typeof rawIpa === 'string' && rawIpa.trim()) {
+                const cleanKey = word.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
                 // 单个词音标中去掉空格，避免破坏逐词空格对齐
                 const cleaned = cleanIpaToken(rawIpa).replace(/\s+/g, '')
-                if (cleaned) {
-                  extraMap[word.toLowerCase()] = cleaned
+                if (cleanKey && cleaned) {
+                  sessionWordIpaMap[cleanKey] = cleaned
                 }
               }
             }
-            if (Object.keys(extraMap).length > 0) {
-              nextIpa = analyzeSentenceIpa(orig.en, extraMap).ipa
+          }
+
+          let nextIpa = orig.ipa
+          if (item.status.missingWords.length > 0) {
+            const hasAnyResolved = item.status.missingWords.some((w) => Boolean(sessionWordIpaMap[w]))
+            if (hasAnyResolved) {
+              nextIpa = analyzeSentenceIpa(orig.en, sessionWordIpaMap).ipa
             }
           }
 
@@ -404,6 +428,16 @@ export async function enrichReadingArticleWithAi(
       }
     } catch (err) {
       console.warn('[readingImport] AI enrich batch failed, fallback to local:', err)
+      // 即使本批失败，仍合入前面批次已获取的生词音标
+      for (const item of batch) {
+        if (item.status.missingWords.some((w) => Boolean(sessionWordIpaMap[w]))) {
+          const orig = result[item.pIdx][item.sIdx]
+          result[item.pIdx][item.sIdx] = {
+            ...orig,
+            ipa: analyzeSentenceIpa(orig.en, sessionWordIpaMap).ipa,
+          }
+        }
+      }
       failedCount += batch.length
     }
 
