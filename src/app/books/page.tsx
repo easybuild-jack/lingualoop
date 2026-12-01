@@ -288,7 +288,6 @@ function BooksHubContent() {
   // 规则：
   // 1. 默认或从 learn 来：展示学习进度，点击单元去 /learn
   // 2. 从 dictation 来：展示默写进度，点击单元去 /dictation
-  // 3. 从 phonetic 来：展示学习进度（依用户明确要求），点击单元去 /phonetics
   let targetMode: PracticeMode = 'learn'
   let targetRoute = '/learn'
   let progressMode: PracticeMode = 'learn'
@@ -299,11 +298,6 @@ function BooksHubContent() {
     targetRoute = '/dictation'
     progressMode = 'dictation'
     progressTitle = '默写进度'
-  } else if (fromParam === 'phonetic' || fromParam === 'phonetics') {
-    targetMode = 'phonetic'
-    targetRoute = '/phonetics'
-    progressMode = 'phonetic'
-    progressTitle = '音标练习进度'
   }
 
   const {

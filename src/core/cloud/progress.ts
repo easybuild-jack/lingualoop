@@ -19,7 +19,9 @@ import { DEFAULT_TRANSLATION_BOOKS } from '@/resources/translateData'
 import { getCloudAccountId, isCloudMode } from './config'
 import { reportCloudError } from './notices'
 
-const PRACTICE_MODES: PracticeMode[] = ['learn', 'dictation', 'phonetic']
+/** 需要保存书内单元进度的练习模式（音标练习已改为示例池随机反复练，不保存进度） */
+const BOOK_PROGRESS_MODES: PracticeMode[] = ['learn', 'dictation']
+const LOOP_COUNT_MODES: PracticeMode[] = ['learn', 'dictation', 'phonetic']
 const LOOP_COUNT_VALUES = [1, 2, 3, 5] as const
 
 /* -------------------------------------------------------------------------- */
@@ -66,12 +68,12 @@ function entryKey(bookId: string, mode: PracticeMode): string {
   return `${bookId}\u0000${mode}`
 }
 
-/** 把 bookModeProgress 拍平成 `(书, 模式) → 单元序号`，只保留合法的非负整数 */
+/** 把 bookModeProgress 拍平成 `(书, 模式) → 单元序号`，只保留合法的非负整数（不含 phonetic） */
 function flattenBookModes(progress: Record<string, Partial<Record<PracticeMode, unknown>>>): Map<string, number> {
   const result = new Map<string, number>()
   for (const [bookId, record] of Object.entries(progress ?? {})) {
     if (!bookId || !record || typeof record !== 'object') continue
-    for (const mode of PRACTICE_MODES) {
+    for (const mode of BOOK_PROGRESS_MODES) {
       const value = record[mode]
       if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
         result.set(entryKey(bookId, mode), value)
@@ -83,7 +85,7 @@ function flattenBookModes(progress: Record<string, Partial<Record<PracticeMode, 
 
 function sanitizeLoopCounts(raw: Record<string, unknown> | undefined): Record<PracticeMode, 1 | 2 | 3 | 5> {
   const result = { ...DEFAULT_LOOP_COUNTS }
-  for (const mode of PRACTICE_MODES) {
+  for (const mode of LOOP_COUNT_MODES) {
     const value = raw?.[mode]
     if (LOOP_COUNT_VALUES.includes(value as 1 | 2 | 3 | 5)) result[mode] = value as 1 | 2 | 3 | 5
   }
