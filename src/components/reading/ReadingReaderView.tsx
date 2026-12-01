@@ -5,6 +5,7 @@ import { BookOpen, Loader2 } from 'lucide-react'
 import {
   type ReadingArticle,
   type ReadingFontSize,
+  EMPTY_IPA_PLACEHOLDER,
   cleanIpaToken,
   splitArticleTitle,
 } from '@/resources/readingData'
@@ -204,7 +205,8 @@ export function ReadingReaderView({
                         const match = token.match(/^([a-zA-Z'-]+)(.*)$/)
                         const wordCore = match ? match[1] : token
                         const punct = match ? match[2] : ''
-                        const ipa = cleanIpaToken(ipas[wIdx])
+                        const rawIpa = cleanIpaToken(ipas[wIdx])
+                        const ipa = rawIpa === EMPTY_IPA_PLACEHOLDER ? '' : rawIpa
 
                         return (
                           <span
@@ -236,7 +238,7 @@ export function ReadingReaderView({
                     </div>
 
                     {/* 句下中文译文 */}
-                    {showTranslation && (
+                    {showTranslation && sentence.zh && (
                       <div
                         className={`${sizeStyles.zhClass} text-muted-foreground group-hover/sent:text-foreground/80 mt-1.5 tracking-[0.015em] transition-colors`}
                       >
