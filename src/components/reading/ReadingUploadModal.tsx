@@ -114,8 +114,8 @@ export function ReadingUploadModal({
     reader.readAsText(file)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (isSaving) return
 
     if (!title.trim()) {

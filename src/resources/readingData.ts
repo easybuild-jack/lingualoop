@@ -117,6 +117,9 @@ const COMMON_FUNCTION_WORD_IPA: Record<string, string> = {
   very: 'ˈveri',
 }
 
+/** 非字母 token（如独立数字、破折号）的音标占位符，避免 split(/\s+/) 吞掉空位导致整句音标错位 */
+export const EMPTY_IPA_PLACEHOLDER = '-'
+
 /** 清理单个音标词元两侧的斜杠与多余空白 */
 export function cleanIpaToken(raw?: string): string {
   if (!raw) return ''
@@ -135,11 +138,17 @@ export function analyzeSentenceIpa(
   const missingSet = new Set<string>()
   const ipas = tokens.map((token) => {
     const clean = token.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
-    if (!clean) return ''
+    if (!clean) return EMPTY_IPA_PLACEHOLDER
     const fromExtra = extraWordIpaMap?.[clean]
-    if (fromExtra) return cleanIpaToken(fromExtra)
+    if (fromExtra) {
+      const normalized = cleanIpaToken(fromExtra).replace(/\s+/g, '')
+      if (normalized) return normalized
+    }
     const fromDict = dictionaryLoader.getLocalPhoneticSync(clean)
-    if (fromDict) return cleanIpaToken(fromDict)
+    if (fromDict) {
+      const normalized = cleanIpaToken(fromDict).replace(/\s+/g, '')
+      if (normalized) return normalized
+    }
     const fromFunc = COMMON_FUNCTION_WORD_IPA[clean]
     if (fromFunc) return fromFunc
     // 只有包含英文字母的词才视为缺失音标（纯标点/数字忽略）
