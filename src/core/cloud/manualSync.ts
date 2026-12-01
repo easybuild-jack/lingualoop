@@ -31,7 +31,7 @@ import type { ContentVisibility } from './visibility'
 const READING_STORAGE_KEY = 'lingualoop_reading_articles_v1'
 const WORKSPACE_STORAGE_KEY = 'lingualoop-workspace-storage'
 const TRANSLATE_STORAGE_KEY = 'lingualoop-translate-storage'
-const PRACTICE_MODES: PracticeMode[] = ['learn', 'dictation', 'phonetic']
+const PRACTICE_MODES: PracticeMode[] = ['learn', 'dictation']
 
 export type { ContentVisibility }
 
@@ -365,8 +365,10 @@ export async function syncLocalProgressToCloud(): Promise<ProgressSyncResult> {
     result.wordRecords.updated = toUpdate.length
   }
 
-  // ---------------- 单元进度（官方词库 + 自定义词库） ----------------
-  const localUnits = await localRepositories.unitProgress.getAll()
+  // ---------------- 单元进度（官方词库 + 自定义词库；音标练习不保存进度） ----------------
+  const localUnits = (await localRepositories.unitProgress.getAll()).filter(
+    (item) => item.mode !== 'phonetic'
+  )
   if (localUnits.length) {
     const remote = new Map((await cloudRepositories.unitProgress.getAll()).map((r) => [unitKey(r), r]))
     const toInsert: UnitProgressRecord[] = []

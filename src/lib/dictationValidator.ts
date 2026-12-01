@@ -1,12 +1,13 @@
 import type { WordItem } from '@/types'
 
 /**
- * 归一化清洗音标字符串（去除重音符号、次重音、长音点、斜杠、空格）
+ * 归一化清洗音标字符串（去除重音符号、次重音、长音点、斜杠、空格，并统一 ɡ/g）
  */
 export function normalizePhonetic(raw?: string): string {
   if (!raw) return ''
   return raw
     .toLowerCase()
+    .replace(/ɡ/g, 'g') // 统一 IPA 字符 ɡ (U+0261) 与 ASCII g
     .replace(/[ˈ'ˌ]/g, '') // 移除主重音、次重音符号
     .replace(/[ː:]/g, '') // 移除长音符号与冒号
     .replace(/[\/\\\[\]\(\)\s]/g, '') // 移除斜杠、括号与空格
@@ -15,7 +16,25 @@ export function normalizePhonetic(raw?: string): string {
 }
 
 /**
- * 校验用户输入的音标与目标单词的音标（支持美音/英音任一完全匹配）
+ * 展开音标中括号包裹的可选音素（如 `/dɔː(r)/` 同时接受 `/dɔː/` 与 `/dɔːr/`）
+ */
+function expandOptionalPhoneticCandidates(raw?: string): string[] {
+  if (!raw) return []
+  const segments = raw.split(/[/;]/).map((s) => s.trim()).filter(Boolean)
+  const variants: string[] = []
+  for (const seg of [raw, ...segments]) {
+    const withOptional = normalizePhonetic(seg)
+    if (withOptional) variants.push(withOptional)
+    if (/\([^)]*\)/.test(seg)) {
+      const withoutOptional = normalizePhonetic(seg.replace(/\([^)]*\)/g, ''))
+      if (withoutOptional) variants.push(withoutOptional)
+    }
+  }
+  return variants
+}
+
+/**
+ * 校验用户输入的音标与目标单词的音标（支持美音/英音及可选 (r) 任一完全匹配）
  */
 export function validatePhonetic(
   input: string,
@@ -25,13 +44,10 @@ export function validatePhonetic(
   const cleanInput = normalizePhonetic(input)
   if (!cleanInput) return false
 
-  const cleanUs = normalizePhonetic(targetPhoneticUs)
-  const cleanUk = normalizePhonetic(targetPhoneticUk)
-
-  // 支持目标音标中包含多音标（以分号或斜杠隔开）
-  const usCandidates = (targetPhoneticUs || '').split(/[/;]/).map(normalizePhonetic).filter(Boolean)
-  const ukCandidates = (targetPhoneticUk || '').split(/[/;]/).map(normalizePhonetic).filter(Boolean)
-  const allCandidates = new Set([cleanUs, cleanUk, ...usCandidates, ...ukCandidates].filter(Boolean))
+  const allCandidates = new Set([
+    ...expandOptionalPhoneticCandidates(targetPhoneticUs),
+    ...expandOptionalPhoneticCandidates(targetPhoneticUk),
+  ])
 
   return allCandidates.has(cleanInput)
 }
