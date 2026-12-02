@@ -411,6 +411,37 @@ create trigger book_progress_newer_wins before update on book_progress
   for each row execute function public.tg_newer_wins();
 
 -- -----------------------------------------------------------------------------
+-- 9b. 音标练习最高分记录（看音标写词模式，按账号 + 音标 ID 唯一，高分胜出）
+-- -----------------------------------------------------------------------------
+create table if not exists phonetic_scores (
+  account_id         uuid    not null references accounts(id) on delete cascade,
+  symbol_id          text    not null check (symbol_id <> ''),
+  best_score         integer not null default 0 check (best_score >= 0),
+  best_words         jsonb   not null default '[]'::jsonb check (jsonb_typeof(best_words) = 'array'),
+  best_spellings     jsonb   not null default '[]'::jsonb check (jsonb_typeof(best_spellings) = 'array'),
+  updated_at         bigint  not null default public.now_ms(),
+  server_updated_at  bigint  not null default public.now_ms(),
+  primary key (account_id, symbol_id)
+);
+
+create or replace function public.tg_phonetic_scores_higher_wins() returns trigger
+language plpgsql as $$
+begin
+  if new.best_score < old.best_score then
+    return old;
+  end if;
+  if new.best_score = old.best_score and new.updated_at < old.updated_at then
+    return old;
+  end if;
+  new.server_updated_at := public.now_ms();
+  return new;
+end $$;
+
+drop trigger if exists phonetic_scores_higher_wins on phonetic_scores;
+create trigger phonetic_scores_higher_wins before update on phonetic_scores
+  for each row execute function public.tg_phonetic_scores_higher_wins();
+
+-- -----------------------------------------------------------------------------
 -- 10. 用户对单词的手工修改（音节拆分 / 构词法 / 音标 / 释义 / 例句 / 短语），按账号各自保存
 -- -----------------------------------------------------------------------------
 create table if not exists word_overrides (
@@ -1082,7 +1113,7 @@ begin
   foreach t in array array[
     'schema_meta', 'accounts',
     'vocab_books', 'vocab_units', 'translate_books', 'reading_articles', 'radio_items', 'collected_words',
-    'word_records', 'unit_progress', 'book_progress', 'word_overrides', 'app_state', 'translate_state'
+    'word_records', 'unit_progress', 'book_progress', 'phonetic_scores', 'word_overrides', 'app_state', 'translate_state'
   ] loop
     execute format('drop policy if exists anon_all on %I', t);
     execute format('drop policy if exists app_all on %I', t);

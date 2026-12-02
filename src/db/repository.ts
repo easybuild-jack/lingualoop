@@ -11,6 +11,7 @@
  * 「读一条 → 算 → 写回一条」的逻辑可以原样复用，不必为两种模式各写一遍。
  */
 import type {
+  PhoneticScoreRecord,
   PracticeMode,
   TranslationBook,
   UnitProgressRecord,
@@ -112,6 +113,13 @@ export interface RadioRepository {
   deleteItem(itemId: string): Promise<void>
 }
 
+export interface PhoneticScoresRepository {
+  get(symbolId: string): Promise<PhoneticScoreRecord | undefined>
+  getAll(): Promise<PhoneticScoreRecord[]>
+  /** 保存单音标最高分（仅当高于已有纪录时覆盖更新） */
+  putBest(record: PhoneticScoreRecord): Promise<void>
+}
+
 export interface Repositories {
   mode: DataMode
   books: BooksRepository
@@ -121,6 +129,7 @@ export interface Repositories {
   translate: TranslateRepository
   reading: ReadingRepository
   radio: RadioRepository
+  phoneticScores: PhoneticScoresRepository
 }
 
 /* -------------------------------------------------------------------------- */
@@ -196,6 +205,15 @@ export const localRepositories: Repositories = {
     getItems: async () => [],
     putItem: async () => {},
     deleteItem: async () => {},
+  },
+  phoneticScores: {
+    get: (symbolId) => db.phoneticScores.get(symbolId),
+    getAll: () => db.phoneticScores.toArray(),
+    putBest: async (record) => {
+      const existing = await db.phoneticScores.get(record.symbolId)
+      if (existing && existing.bestScore > record.bestScore) return
+      await db.phoneticScores.put(record)
+    },
   },
 }
 

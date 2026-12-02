@@ -278,6 +278,15 @@ class DictionaryLoader {
   }
 
   /**
+   * 同步查询本地词典索引中的完整基础词条（含美音、英音与中文释义，严格精确匹配词形）
+   */
+  public getLocalLexiconEntrySync(word: string): { trans: string[]; usphone?: string; ukphone?: string } | undefined {
+    const clean = word.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
+    if (!clean) return undefined
+    return this.localLexiconMap.get(clean)
+  }
+
+  /**
    * 同步查询本地词典索引中的单词音标（不含斜杠），用于阅读文章快速批量补全音标
    */
   public getLocalPhoneticSync(word: string): string {

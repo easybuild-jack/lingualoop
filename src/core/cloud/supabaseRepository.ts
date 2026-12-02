@@ -15,6 +15,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   ContentAccountId,
+  PhoneticScoreRecord,
   PracticeMode,
   TranslationBook,
   UnitProgressRecord,
@@ -30,6 +31,7 @@ import type {
   AppStateRepository,
   BookModeEntry,
   BooksRepository,
+  PhoneticScoresRepository,
   ProgressState,
   RadioRepository,
   ReadingRepository,
@@ -869,6 +871,75 @@ export const cloudRepositories: Repositories = {
   translate,
   reading,
   radio,
+  phoneticScores: {
+    async get(symbolId) {
+      const { data, error } = await client()
+        .from('phonetic_scores')
+        .select('*')
+        .eq('account_id', accountId())
+        .eq('symbol_id', symbolId)
+        .maybeSingle()
+      if (error) fail(error, '读取音标最高分失败')
+      if (!data) return undefined
+      const row = data as {
+        symbol_id: string
+        best_score: number
+        best_words: string[] | null
+        best_spellings: string[] | null
+        updated_at: number
+      }
+      return {
+        symbolId: row.symbol_id,
+        bestScore: row.best_score ?? 0,
+        bestWords: Array.isArray(row.best_words) ? row.best_words : [],
+        bestSpellings: Array.isArray(row.best_spellings) ? row.best_spellings : [],
+        updatedAt: row.updated_at ?? 0,
+      }
+    },
+    async getAll() {
+      const me = accountId()
+      const rows = await selectAllPages<{
+        symbol_id: string
+        best_score: number
+        best_words: string[] | null
+        best_spellings: string[] | null
+        updated_at: number
+      }>(
+        (from, to) =>
+          client()
+            .from('phonetic_scores')
+            .select('*')
+            .eq('account_id', me)
+            .order('symbol_id')
+            .range(from, to),
+        '读取音标最高分列表失败'
+      )
+      return rows.map((row) => ({
+        symbolId: row.symbol_id,
+        bestScore: row.best_score ?? 0,
+        bestWords: Array.isArray(row.best_words) ? row.best_words : [],
+        bestSpellings: Array.isArray(row.best_spellings) ? row.best_spellings : [],
+        updatedAt: row.updated_at ?? 0,
+      }))
+    },
+    async putBest(record) {
+      const me = accountId()
+      const { error } = await client()
+        .from('phonetic_scores')
+        .upsert(
+          {
+            account_id: me,
+            symbol_id: record.symbolId,
+            best_score: Math.max(0, Math.round(record.bestScore)),
+            best_words: record.bestWords ?? [],
+            best_spellings: record.bestSpellings ?? [],
+            updated_at: record.updatedAt || Date.now(),
+          },
+          { onConflict: 'account_id,symbol_id' }
+        )
+      if (error) fail(error, '保存音标最高分失败')
+    },
+  } satisfies PhoneticScoresRepository,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1131,6 +1202,21 @@ export const cloudMigration = {
     for (const batch of chunk(items.map((item) => unitProgressToRow(item, me)), WRITE_BATCH_SIZE)) {
       const { error } = await client().from('unit_progress').upsert(batch, { onConflict: 'account_id,unit_id,mode' })
       if (error) fail(error, '同步进度失败')
+    }
+  },
+  async upsertPhoneticScores(items: PhoneticScoreRecord[]): Promise<void> {
+    const me = accountId()
+    const rows = items.map((item) => ({
+      account_id: me,
+      symbol_id: item.symbolId,
+      best_score: Math.max(0, Math.round(item.bestScore)),
+      best_words: item.bestWords ?? [],
+      best_spellings: item.bestSpellings ?? [],
+      updated_at: item.updatedAt || Date.now(),
+    }))
+    for (const batch of chunk(rows, WRITE_BATCH_SIZE)) {
+      const { error } = await client().from('phonetic_scores').upsert(batch, { onConflict: 'account_id,symbol_id' })
+      if (error) fail(error, '同步音标最高分失败')
     }
   },
 }

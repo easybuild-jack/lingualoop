@@ -58,6 +58,7 @@ export interface ProgressSyncResult {
   bookProgress: SyncCounts
   appState: SyncCounts
   translateCompleted: SyncCounts
+  phoneticScores: SyncCounts
 }
 
 function requireAccount(): string {
@@ -342,6 +343,7 @@ export async function syncLocalProgressToCloud(): Promise<ProgressSyncResult> {
     bookProgress: emptyCounts(),
     appState: emptyCounts(),
     translateCompleted: emptyCounts(),
+    phoneticScores: emptyCounts(),
   }
   const now = Date.now()
 
@@ -462,6 +464,29 @@ export async function syncLocalProgressToCloud(): Promise<ProgressSyncResult> {
     result.translateCompleted.added = fresh.length
   }
 
+  // ---------------- 音标练习最高分（高分胜出） ----------------
+  const localPhoneticScores = await localRepositories.phoneticScores.getAll()
+  if (localPhoneticScores.length) {
+    const remoteMap = new Map(
+      (await cloudRepositories.phoneticScores.getAll()).map((r) => [r.symbolId, r])
+    )
+    const toUpsert = []
+    for (const local of localPhoneticScores) {
+      if (local.bestScore <= 0) continue
+      const existing = remoteMap.get(local.symbolId)
+      if (!existing) {
+        toUpsert.push(local)
+        result.phoneticScores.added += 1
+      } else if (local.bestScore > existing.bestScore) {
+        toUpsert.push(local)
+        result.phoneticScores.updated += 1
+      }
+    }
+    if (toUpsert.length) {
+      await cloudMigration.upsertPhoneticScores(toUpsert)
+    }
+  }
+
   return result
 }
 
@@ -504,13 +529,21 @@ export function formatContentSyncResult(result: ContentSyncResult): string {
 }
 
 export function formatProgressSyncResult(result: ProgressSyncResult): string {
-  const sum = total([result.wordRecords, result.unitProgress, result.bookProgress, result.appState, result.translateCompleted])
+  const sum = total([
+    result.wordRecords,
+    result.unitProgress,
+    result.bookProgress,
+    result.appState,
+    result.translateCompleted,
+    result.phoneticScores,
+  ])
   const details = [
     describe('单词记录', result.wordRecords, '条'),
     describe('单元进度', result.unitProgress, '条'),
     describe('书内位置', result.bookProgress, '条'),
     describe('学习位置', result.appState, '条'),
     describe('翻译完成记录', result.translateCompleted, '句'),
+    describe('音标最高分', result.phoneticScores, '条'),
   ].filter(Boolean)
   if (!details.length) return '同步进度完成：数据库里的进度已包含本地全部进度，没有改动。'
   const skipped = sum.skipped ? `跳过的 ${sum.skipped} 条单元进度在数据库里属于别的词库，没有改动。` : ''
