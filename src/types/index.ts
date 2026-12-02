@@ -253,3 +253,12 @@ export interface TranslationBook {
   updatedAt: number;
 }
 
+/** 音标练习（看音标写词）单音标历史最高分记录（本地 IndexedDB + 云端 phonetic_scores） */
+export interface PhoneticScoreRecord {
+  symbolId: string;        // 音标 ID（如 'i_short'）
+  bestScore: number;       // 历史最高分（不封顶）
+  bestWords: string[];     // 破纪录那次写出的正确词列表
+  bestSpellings: string[]; // 破纪录那次覆盖的常见拼写种类
+  updatedAt: number;       // 最近刷新纪录时间戳
+}
+
