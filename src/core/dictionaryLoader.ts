@@ -70,6 +70,7 @@ class DictionaryLoader {
   private bookUnitWordIdsCache: Map<string, Record<string, string[]>> = new Map()
   private inFlightBookFetches: Map<string, Promise<RawDictEntry[]>> = new Map()
   private inFlightUnitsFetches: Map<string, Promise<DictUnit[]>> = new Map()
+  private inFlightLexiconInit: Promise<void> | null = null
   private isIndexInitialized = false
 
   public clearCache() {
@@ -132,51 +133,73 @@ class DictionaryLoader {
   }
 
   /**
-   * 预热初始化基础词典索引（在浏览器后台静默建立 4000+ 核心词索引与 IT 编程词库索引）
+   * 预热初始化全部内置词库索引（涵盖基础词库、四六级、考研、雅思与程序员词库），
+   * 并复用 bookJsonCache 避免重复下载。
    */
   public async ensureLexiconIndex() {
     if (this.isIndexInitialized || typeof window === 'undefined') return
-    try {
-      const [resCet4, resIt] = await Promise.all([
-        fetch('/dicts/CET_4_6.json').catch(() => null),
-        fetch('/dicts/it-words.json').catch(() => null),
-      ])
+    if (this.inFlightLexiconInit) return this.inFlightLexiconInit
 
-      if (resCet4 && resCet4.ok) {
-        const data: RawDictEntry[] = await resCet4.json()
-        for (const item of data) {
-          if (item.name) {
-            const rawTrans = item.trans || (item.translation ? [item.translation] : [])
-            this.localLexiconMap.set(item.name.toLowerCase(), {
-              trans: rawTrans,
-              usphone: formatPhonetic(item.usphone) || formatPhonetic(item.phone),
-              ukphone: formatPhonetic(item.ukphone) || formatPhonetic(item.phone),
-            })
-          }
-        }
-      }
+    this.inFlightLexiconInit = (async () => {
+      try {
+        const entries = Object.entries(OFFICIAL_BOOK_FILE_MAP)
+        const results = await Promise.all(
+          entries.map(async ([bookId, config]) => {
+            const cached = this.bookJsonCache.get(bookId)
+            if (cached) return cached
+            try {
+              const res = await fetch(config.path)
+              if (!res.ok) return [] as RawDictEntry[]
+              const data: RawDictEntry[] = await res.json()
+              if (Array.isArray(data)) {
+                this.bookJsonCache.set(bookId, data)
+                return data
+              }
+            } catch {
+              // 单个词库拉取失败不影响其余内置词库建立索引
+            }
+            return [] as RawDictEntry[]
+          })
+        )
 
-      if (resIt && resIt.ok) {
-        const itData: RawDictEntry[] = await resIt.json()
-        for (const item of itData) {
-          if (item.name) {
-            const rawTrans = item.trans || (item.translation ? [item.translation] : [])
-            const existing = this.localLexiconMap.get(item.name.toLowerCase())
+        for (const dictData of results) {
+          for (const item of dictData) {
+            if (!item.name) continue
+            const key = item.name.trim().toLowerCase()
+            if (!key) continue
+            const rawTrans = (item.trans || (item.translation ? [item.translation] : []))
+              .map((t) => t.trim())
+              .filter(Boolean)
+            const usphone = formatPhonetic(item.usphone) || formatPhonetic(item.phone)
+            const ukphone = formatPhonetic(item.ukphone) || formatPhonetic(item.phone)
+
+            const existing = this.localLexiconMap.get(key)
             if (!existing) {
-              this.localLexiconMap.set(item.name.toLowerCase(), {
-                trans: rawTrans,
-                usphone: formatPhonetic(item.usphone) || formatPhonetic(item.phone),
-                ukphone: formatPhonetic(item.ukphone) || formatPhonetic(item.phone),
+              this.localLexiconMap.set(key, {
+                trans: Array.from(new Set(rawTrans)),
+                usphone,
+                ukphone,
               })
+            } else {
+              // 按小写词形去重，已存在词条时补全缺失音标并去重合并释义
+              if (!existing.usphone && usphone) existing.usphone = usphone
+              if (!existing.ukphone && ukphone) existing.ukphone = ukphone
+              if (rawTrans.length > 0) {
+                existing.trans = Array.from(new Set([...existing.trans, ...rawTrans]))
+              }
             }
           }
         }
-      }
 
-      this.isIndexInitialized = true
-    } catch (err) {
-      console.warn('Failed to preheat lexicon index:', err)
-    }
+        this.isIndexInitialized = true
+      } catch (err) {
+        console.warn('Failed to preheat lexicon index:', err)
+      } finally {
+        this.inFlightLexiconInit = null
+      }
+    })()
+
+    return this.inFlightLexiconInit
   }
 
   /**
