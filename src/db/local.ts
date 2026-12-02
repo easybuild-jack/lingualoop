@@ -7,6 +7,7 @@ import type {
   WordItem,
   WordOverrideRecord,
   PracticeMode,
+  PhoneticScoreRecord,
 } from '@/types'
 import { BUILTIN_BOOKS } from '@/resources/books'
 import { buildWordId } from '@/lib/wordId'
@@ -42,6 +43,11 @@ const STORE_SCHEMA_V6 = {
   unitProgress: '[unitId+mode], unitId, bookId, mode, status, lastStudiedAt',
 }
 
+const STORE_SCHEMA_V7 = {
+  ...STORE_SCHEMA_V6,
+  phoneticScores: 'symbolId, bestScore, updatedAt',
+}
+
 /**
  * 把同一个单词散落的多条记录合成一条：
  * 累计类字段相加，「当前状态」类字段取最近一次练习的那条，加星是用户意图不能丢。
@@ -67,6 +73,7 @@ export class LinguaLoopDatabase extends Dexie {
   unitProgress!: Table<UnitProgressRecord, [string, PracticeMode]>
   wordOverrides!: Table<WordOverrideRecord, string>
   aiWordCache!: Table<WordItem, string>
+  phoneticScores!: Table<PhoneticScoreRecord, string>
 
   constructor() {
     super('LinguaLoopDB')
@@ -117,6 +124,9 @@ export class LinguaLoopDatabase extends Dexie {
     // v5-v6: 增加单元表，并把进度主键从单元序号改为稳定的 unitId + mode
     this.version(5).stores(STORE_SCHEMA_V5)
     this.version(6).stores(STORE_SCHEMA_V6)
+
+    // v7: 增加音标练习（看音标写词）单音标最高分记录表
+    this.version(7).stores(STORE_SCHEMA_V7)
   }
 
   async initializeDefaults() {
