@@ -53,9 +53,11 @@ function explainUpstream(raw: string): string | null {
     m.includes('grant not found') ||
     m.includes('requested resource not granted') ||
     m.includes('resource not granted') ||
+    m.includes('resource id is mismatched') ||
+    m.includes('mismatched') ||
     m.includes('permission denied')
   ) {
-    return '该音色所属服务未开通或未授权：确认控制台已开通对应资源版本，且「资源版本」与音色配套（2.0 音色只能用 seed-tts-2.0，1.0 音色用 seed-tts-1.0）'
+    return '该音色所属服务未开通或未授权：确认控制台已开通对应资源版本，且「资源版本」与音色配套（3.0 / 2.0 分别对应 seed-tts-3.0 / seed-tts-2.0）'
   }
   if (m.includes('quota exceeded') || m.includes('concurrency') || m.includes('rate limit')) {
     return '额度或并发不足：免费额度可能已用完，或同时合成的请求过多，稍后重试'
@@ -361,7 +363,7 @@ export async function POST(req: Request) {
     }
     if (!resourceId?.trim()) {
       return Response.json(
-        { error: { message: '缺少资源版本（X-Api-Resource-Id），例如 seed-tts-2.0' } },
+        { error: { message: '缺少资源版本（X-Api-Resource-Id），例如 seed-tts-3.0' } },
         { status: 400 }
       )
     }
