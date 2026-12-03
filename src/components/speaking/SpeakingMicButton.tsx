@@ -21,22 +21,24 @@ export function SpeakingMicButton({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
   const toggleAutoMic = useSpeakingStore((s) => s.toggleAutoMic)
 
   const listening = phase === 'listening'
-  const waiting = phase === 'recognizing' || phase === 'thinking'
+  const waiting = phase === 'preparing' || phase === 'recognizing' || phase === 'thinking'
   const dim = size === 'lg' ? 'size-14' : 'size-11'
   const iconDim = size === 'lg' ? 'size-6' : 'size-5'
   const isAuto = talkMode === 'auto'
 
-  const title = !isAuto
-    ? '按住说话'
-    : listening
-      ? hasSpoken
-        ? '点击立即发送'
-        : '点击暂停对话'
-      : phase === 'speaking'
-        ? '点击打断 AI 并说话'
-        : conversationActive
-          ? '连续对话进行中'
-          : '点击开始对话'
+  const title = phase === 'preparing'
+    ? '正在创建对话场景…'
+    : !isAuto
+      ? '按住说话'
+      : listening
+        ? hasSpoken
+          ? '点击立即发送'
+          : '点击暂停对话'
+        : phase === 'speaking'
+          ? '点击打断 AI 并说话'
+          : conversationActive
+            ? '连续对话进行中'
+            : '点击开始对话'
 
   // SVG 倒计时弧线参数（viewBox 0 0 64 64, r=29）
   const r = 29

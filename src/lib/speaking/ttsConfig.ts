@@ -95,13 +95,13 @@ export const DOUBAO_RESOURCE_OPTIONS: DoubaoResourceOption[] = [
     id: 'seed-tts-3.0',
     label: '语音合成 3.0',
     family: '3.0',
-    desc: '最新一代大模型，支持 1000+ 官方音色与多语种情感表现力（推荐）',
+    desc: '最新一代大模型，使用 3.0 音色（*_v3_uranus_bigtts）',
   },
   {
     id: 'seed-tts-2.0',
     label: '语音合成 2.0',
     family: '2.0',
-    desc: '2.0 音色（*_uranus_bigtts）',
+    desc: '2.0 音色（*_uranus_bigtts，不含 _v3_）',
   },
 ]
 
@@ -124,17 +124,19 @@ export interface DoubaoTtsConfig {
 
 export const DOUBAO_TTS_ENDPOINT = 'https://openspeech.bytedance.com/api/v1/tts'
 export const DOUBAO_V3_ENDPOINT = 'https://openspeech.bytedance.com/api/v3/tts/unidirectional'
+export const DOUBAO_TTS3_HOST = 'https://voice.cn-beijing.volces.com'
+export const DOUBAO_TTS3_MODEL = 'doubao-seed-tts-3.0'
 export const DOUBAO_CONSOLE_URL = 'https://console.volcengine.com/speech/service/8'
 export const DOUBAO_APIKEY_URL = 'https://console.volcengine.com/speech/service/10019'
 
 type VoiceSet = Record<SpeakingVoiceId, string>
 
-/** 3.0 默认音色：官方 V3 英文音色，配合 seed-tts-3.0 使用（也可填写控制台音色广场中的任意 3.0 音色 ID） */
+/** 3.0 默认音色：官方 Seed-TTS 3.0 音色（*_v3_uranus_bigtts），走 voice.cn-beijing.volces.com 3.0 接口 */
 const DOUBAO_VOICES_3: VoiceSet = {
-  'us-female': 'en_female_jane_uranus_bigtts',
-  'us-male': 'en_male_tim_uranus_bigtts',
-  'uk-female': 'en_female_dacey_uranus_bigtts',
-  'uk-male': 'en_male_knightley_uranus_bigtts',
+  'us-female': 'multi_female_myra_v3_uranus_bigtts',
+  'us-male': 'multi_male_josh_coery_v3_uranus_bigtts',
+  'uk-female': 'multi_female_dacey_v3_uranus_bigtts',
+  'uk-male': 'multi_male_jamie_v3_uranus_bigtts',
 }
 
 /** 2.0 默认音色：官方音色库里的英文音色，配合 seed-tts-2.0 使用 */
@@ -179,17 +181,17 @@ export function defaultDoubaoVoices(doubao: DoubaoTtsConfig): VoiceSet {
   return { ...DOUBAO_VOICES_1 }
 }
 
-/** 音色 ID 与当前版本是否明显不配套 */
+/** 音色 ID 与当前版本是否明显不配套（3.0 需 *_v3_uranus_bigtts，2.0 需 *_uranus_bigtts 且不含 _v3_） */
 export function hasVoiceFamilyMismatch(doubao: DoubaoTtsConfig): boolean {
   const family = doubaoVoiceFamily(doubao)
   return SPEAKING_VOICES.some((v) => {
     const id = doubao.voices[v.id as SpeakingVoiceId]?.trim()
     if (!id) return false
+    const isV3 = id.includes('_v3_')
     const isUranus = id.includes('_uranus_')
-    const isLegacyV1 = id.includes('_mars_') || id.includes('_moon_')
-    if (family === '3.0') return isLegacyV1
-    if (family === '2.0') return !isUranus && !id.startsWith('S_')
-    return isUranus
+    if (family === '3.0') return !isV3 && !id.startsWith('S_')
+    if (family === '2.0') return (!isUranus || isV3) && !id.startsWith('S_')
+    return isUranus || isV3
   })
 }
 
@@ -253,6 +255,29 @@ export const SPEAKING_TTS_DEFAULT: SpeakingTtsConfig = {
 
 type Suggestion = { id: string; label: string }
 
+const DOUBAO_V3_SUGGESTIONS: Record<SpeakingVoiceId, Suggestion[]> = {
+  'us-female': [
+    { id: 'multi_female_myra_v3_uranus_bigtts', label: 'Myra 3.0' },
+    { id: 'multi_female_hayley_v3_uranus_bigtts', label: 'Hayley 3.0' },
+    { id: 'multi_female_vv_v3_uranus_bigtts', label: 'Vivi 3.0' },
+  ],
+  'us-male': [
+    { id: 'multi_male_josh_coery_v3_uranus_bigtts', label: 'Josiah 3.0' },
+    { id: 'multi_male_tim_v3_uranus_bigtts', label: 'Tim 3.0' },
+    { id: 'multi_male_david_v3_uranus_bigtts', label: 'David 3.0' },
+  ],
+  'uk-female': [
+    { id: 'multi_female_dacey_v3_uranus_bigtts', label: 'Dacey 3.0' },
+    { id: 'multi_female_myra_v3_uranus_bigtts', label: 'Myra 3.0' },
+    { id: 'multi_female_hayley_v3_uranus_bigtts', label: 'Hayley 3.0' },
+  ],
+  'uk-male': [
+    { id: 'multi_male_jamie_v3_uranus_bigtts', label: 'Jamie 3.0' },
+    { id: 'multi_male_josh_coery_v3_uranus_bigtts', label: 'Josiah 3.0' },
+    { id: 'multi_male_tim_v3_uranus_bigtts', label: 'Tim 3.0' },
+  ],
+}
+
 const DOUBAO_URANUS_SUGGESTIONS: Record<SpeakingVoiceId, Suggestion[]> = {
   'us-female': [
     { id: 'en_female_jane_uranus_bigtts', label: 'Jane 美式' },
@@ -276,9 +301,9 @@ const DOUBAO_URANUS_SUGGESTIONS: Record<SpeakingVoiceId, Suggestion[]> = {
   ],
 }
 
-/** 豆包按版本给音色建议，避免 3.0 / 2.0 资源误配 1.0 老音色 */
+/** 豆包按版本给音色建议，避免 3.0 / 2.0 资源误配不兼容音色 */
 const DOUBAO_VOICE_SUGGESTIONS: Record<DoubaoVoiceFamily, Record<SpeakingVoiceId, Suggestion[]>> = {
-  '3.0': DOUBAO_URANUS_SUGGESTIONS,
+  '3.0': DOUBAO_V3_SUGGESTIONS,
   '2.0': DOUBAO_URANUS_SUGGESTIONS,
   '1.0': {
     'us-female': [
@@ -503,6 +528,15 @@ export function normalizeTtsConfig(raw: unknown): SpeakingTtsConfig {
         ? rawResourceId
         : DOUBAO_TTS_DEFAULT.resourceId
 
+  const fallbackVoices =
+    authMode === 'token' ? DOUBAO_VOICES_1 : resourceId === 'seed-tts-2.0' ? DOUBAO_VOICES_2 : DOUBAO_VOICES_3
+  const mergedVoices = mergeVoices(fallbackVoices, savedDoubao.voices)
+  // 若从旧版默认音色升级到 3.0（四个槽位仍完全是 2.0 默认音色），自动同步为 3.0 默认音色
+  const isUntouchedV2Defaults =
+    authMode === 'apikey' &&
+    resourceId === 'seed-tts-3.0' &&
+    SPEAKING_VOICES.every((v) => mergedVoices[v.id as SpeakingVoiceId] === DOUBAO_VOICES_2[v.id as SpeakingVoiceId])
+
   const doubao: DoubaoTtsConfig = {
     authMode,
     apiKey: str(savedDoubao.apiKey, ''),
@@ -512,7 +546,7 @@ export function normalizeTtsConfig(raw: unknown): SpeakingTtsConfig {
     cluster: str(savedDoubao.cluster, 'volcano_tts'),
     encoding: savedDoubao.encoding === 'wav' ? 'wav' : 'mp3',
     volume: typeof savedDoubao.volume === 'number' ? savedDoubao.volume : DOUBAO_TTS_DEFAULT.volume,
-    voices: mergeVoices(authMode === 'token' ? DOUBAO_VOICES_1 : DOUBAO_VOICES_3, savedDoubao.voices),
+    voices: isUntouchedV2Defaults ? { ...DOUBAO_VOICES_3 } : mergedVoices,
   }
 
   const qwen: QwenTtsConfig = {

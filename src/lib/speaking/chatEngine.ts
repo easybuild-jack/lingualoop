@@ -30,11 +30,20 @@ export interface SpeakingHistoryItem {
 
 export interface SpeakingTurnInput {
   scenario: SpeakingScenario
+  /** 用户填写的自定义主题；非空时优先于预设场景 */
+  customTopic?: string
   level: SpeakingLevel
   correction: CorrectionMode
   /** 之前的对话，按时间正序；只取最近若干轮 */
   history: SpeakingHistoryItem[]
   userText: string
+}
+
+export interface SpeakingOpeningInput {
+  scenario: SpeakingScenario
+  customTopic?: string
+  level: SpeakingLevel
+  correction: CorrectionMode
 }
 
 export interface ParsedSpeakingReply {
@@ -63,14 +72,23 @@ function correctionInstruction(mode: CorrectionMode): string {
   return `- "correction": always null.`
 }
 
-export function buildSpeakingSystemPrompt(input: SpeakingTurnInput): string {
-  const { scenario, level, correction } = input
+export function buildSpeakingSystemPrompt(
+  input: Pick<SpeakingTurnInput, 'scenario' | 'customTopic' | 'level' | 'correction'>
+): string {
+  const { scenario, customTopic, level, correction } = input
+  const topic = customTopic?.trim()
+  const sceneBlock = topic
+    ? `- Topic: ${topic}
+- You are: a friendly native English conversation partner suited to this topic
+- Learner's level: CEFR ${level}`
+    : `- Setting: ${scenario.title}
+- You are: ${scenario.roleName}, the ${scenario.role}
+- Learner's level: CEFR ${level}`
+
   return `You are playing a character in a spoken English role-play with a Chinese learner of English. Stay in character the whole time.
 
 # Scene
-- Setting: ${scenario.title}
-- You are: ${scenario.roleName}, the ${scenario.role}
-- Learner's level: CEFR ${level}
+${sceneBlock}
 
 # How to reply
 - Speak only English, in your character's voice.
@@ -369,6 +387,36 @@ export async function translateReplyToChinese(
     .replace(/^["“'']+|["”'']+$/g, '')
     .trim()
   return CJK_RE.test(zh) ? zh : ''
+}
+
+/**
+ * 根据当前场景 / 自定义主题与难度等级，动态生成第一句开场白。
+ */
+export async function requestSpeakingOpening(
+  config: AiClientConfig,
+  input: SpeakingOpeningInput,
+  signal?: AbortSignal
+): Promise<ParsedSpeakingReply> {
+  const topic = input.customTopic?.trim()
+  const openingPrompt = topic
+    ? `The conversation about "${topic}" has just begun. Greet the learner naturally in English and start the conversation with 1-2 short spoken sentences matched to CEFR ${input.level}, ending with an easy question.`
+    : `The role-play scene "${input.scenario.title}" has just begun. Greet the learner naturally in character as ${input.scenario.roleName} (${input.scenario.role}) with 1-2 short spoken sentences matched to CEFR ${input.level}, ending with an easy opening question.`
+
+  const messages: AiChatMessage[] = [
+    { role: 'system', content: buildSpeakingSystemPrompt({ ...input, correction: 'off' }) },
+    { role: 'user', content: openingPrompt },
+  ]
+  const raw = await callAiChatCompletion(
+    { ...config, temperature: 0.85, maxTokens: Math.min(1024, Math.max(400, config.maxTokens ?? 600)) },
+    messages,
+    signal
+  )
+  const parsed = parseSpeakingReply(raw, { correction: 'off', userText: '' })
+
+  if (parsed.sentences.length === 0) {
+    throw new Error('模型没有返回可用的开场白')
+  }
+  return parsed
 }
 
 /**
