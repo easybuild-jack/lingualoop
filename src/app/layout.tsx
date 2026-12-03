@@ -15,6 +15,7 @@ import { CloudSyncGate } from '@/components/cloud/CloudSyncGate'
 import { AiAssistantDrawer } from '@/components/ai/AiAssistantDrawer'
 import { AiFloatingTrigger } from '@/components/ai/AiFloatingTrigger'
 import { SpeakingWindow } from '@/components/speaking/SpeakingWindow'
+import { QuickLookupSpotlight } from '@/components/dictionary/QuickLookupSpotlight'
 import {
   HOME_DESCRIPTION,
   HOME_TITLE,
@@ -109,6 +110,7 @@ export default function RootLayout({
         <PwaInstallPrompt />
 
         {/* 全局弹窗 */}
+        <QuickLookupSpotlight />
         <ImportModal />
         <SettingsModal />
         <AiApiKeyPromptModal />

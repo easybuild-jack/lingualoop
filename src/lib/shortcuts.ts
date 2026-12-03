@@ -8,6 +8,7 @@ export const DEFAULT_SHORTCUTS: ShortcutConfig = {
   restartUnit: 'Ctrl+R',
   toggleSplit: 'Alt+S',
   toggleStar: 'Alt+W',
+  quickLookup: 'Ctrl+K',
 }
 
 export const SHORTCUT_DEFINITIONS: {
@@ -23,6 +24,7 @@ export const SHORTCUT_DEFINITIONS: {
     { key: 'restartUnit', label: '重学本单元', desc: '重新开始当前单元从头练习', defaultKey: 'Ctrl+R' },
     { key: 'toggleSplit', label: '切换音节切分', desc: '切换当前单词的音节拆分显示', defaultKey: 'Alt+S' },
     { key: 'toggleStar', label: '加入生词本', desc: '一键将当前单词加入或移出生词本', defaultKey: 'Alt+W' },
+    { key: 'quickLookup', label: '快捷查词/快译', desc: '任意页面随时呼出查词与轻量中英互译浮窗', defaultKey: 'Ctrl+K' },
   ]
 
 /**
