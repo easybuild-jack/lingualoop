@@ -18,10 +18,13 @@ import {
   Radio,
   BookText,
   MessagesSquare,
+  Search,
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useSpeakingStore } from '@/store/useSpeakingStore'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
+import { triggerQuickLookupSpotlight } from '@/components/dictionary/QuickLookupSpotlight'
+import { DEFAULT_SHORTCUTS, formatShortcutDisplay } from '@/lib/shortcuts'
 
 interface NavItem {
   label: string
@@ -33,6 +36,7 @@ interface NavItem {
 export function AppSidebar() {
   const pathname = usePathname()
   const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen)
+  const shortcuts = useWorkspaceStore((state) => state.shortcuts)
   const speakingOpen = useSpeakingStore((state) => state.isOpen)
   const toggleSpeaking = useSpeakingStore((state) => state.toggle)
 
@@ -140,7 +144,21 @@ export function AppSidebar() {
         </button>
       </nav>
 
-      <div className="shrink-0 pt-3 mt-2 border-t border-border">
+      <div className="shrink-0 pt-3 mt-2 border-t border-border space-y-1">
+        <button
+          type="button"
+          onClick={() => triggerQuickLookupSpotlight()}
+          className="w-full flex items-center justify-between gap-2 h-8 px-2.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          title="任意页面按快捷键随时查词或轻量互译"
+        >
+          <span className="inline-flex items-center gap-2 truncate">
+            <Search className="size-3.5 shrink-0" />
+            <span className="truncate">快捷查译</span>
+          </span>
+          <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted/50 text-muted-foreground shrink-0">
+            {formatShortcutDisplay(shortcuts?.quickLookup || DEFAULT_SHORTCUTS.quickLookup || 'Ctrl+K')}
+          </kbd>
+        </button>
         <button
           onClick={() => setSettingsModalOpen(true)}
           className="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"

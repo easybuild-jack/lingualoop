@@ -46,10 +46,10 @@ import { ObjectStoragePanel } from './settings/ObjectStoragePanel'
 type SettingsTab = SettingsTabId
 
 const RECOMMENDED_MODELS: Record<string, string[]> = {
-  deepseek: ['deepseek-chat', 'deepseek-reasoner'],
-  doubao: ['doubao-1-5-pro-32k', 'doubao-1-5-lite-32k'],
-  openai: ['gpt-4o', 'gpt-4o-mini'],
-  qwen: ['qwen-plus', 'qwen-turbo'],
+  deepseek: ['deepseek-flash', 'deepseek-v4-pro'],
+  doubao: ['doubao-seed-2-1-pro', 'doubao-seed-2-1-lite', 'doubao-seed-1-6-flash'],
+  openai: ['gpt-5-mini', 'gpt-5', 'gpt-4.1'],
+  qwen: ['qwen-plus', 'qwen-flash', 'qwen4-max'],
 }
 
 export function SettingsModal() {

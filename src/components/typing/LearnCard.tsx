@@ -1,11 +1,12 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Scissors, Combine, Star } from 'lucide-react'
+import { Scissors, Combine, Star, Mic, MicOff } from 'lucide-react'
 import type { WordItem } from '@/types'
 import { WordCardShell } from '@/components/typing/WordCardShell'
 import { PracticeProgress } from '@/components/typing/PracticeProgress'
 import { TypingLines } from '@/components/typing/TypingLines'
+import { WordPronunciationPanel, type WordPracticeStep } from '@/components/typing/WordPronunciationPanel'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { formatShortcutDisplay } from '@/lib/shortcuts'
 import { useEnsureAiWordSections, type AiWordSection } from '@/hooks/useEnsureAiWordSections'
@@ -26,9 +27,16 @@ interface LearnCardProps {
   remainingLoops?: number
   /** 页面数据是否就绪，用于进度占位 */
   isReady?: boolean
+  wordStepKey?: string
+  speakBeforeSpell?: boolean
+  pronunciationStep?: WordPracticeStep
+  onToggleSpeakBeforeSpell?: () => void
+  onProceedToSpell?: () => void
+  onSkipPronunciation?: () => void
+  onBackToSpeak?: () => void
 }
 
-/** 跟学单词页：上半区专注跟打，下半区左右分栏展示例句/短语与构词 */
+/** 跟学单词页：上半区支持先跟读发音评分再跟打，下半区左右分栏展示例句/短语与构词 */
 export function LearnCard({
   word: sourceWord,
   currentInput,
@@ -36,6 +44,13 @@ export function LearnCard({
   phoneticPreference,
   remainingLoops = 1,
   isReady = true,
+  wordStepKey = '',
+  speakBeforeSpell = false,
+  pronunciationStep = 'spell',
+  onToggleSpeakBeforeSpell,
+  onProceedToSpell,
+  onSkipPronunciation,
+  onBackToSpeak,
 }: LearnCardProps) {
   const isSplit = useWorkspaceStore((s) => s.isCurrentWordSplit)
   const toggleSplit = useWorkspaceStore((s) => s.toggleCurrentWordSplit)
@@ -55,6 +70,24 @@ export function LearnCard({
   const isStarred = Boolean(starredWordIds?.includes(word.id))
   const splitShortcutText = formatShortcutDisplay(shortcuts.toggleSplit || 'Alt+S')
   const starShortcutText = formatShortcutDisplay(shortcuts.toggleStar || 'Alt+W')
+
+  const modeToggleButton = onToggleSpeakBeforeSpell ? (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onToggleSpeakBeforeSpell()
+      }}
+      className={`${WORD_HEADER_BUTTON_CLASS} ${
+        speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+      }`}
+      title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
+      aria-pressed={speakBeforeSpell}
+    >
+      {speakBeforeSpell ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
+      <span>{speakBeforeSpell ? '先读后拼' : '仅拼写'}</span>
+    </button>
+  ) : null
 
   const headerActions = (
     <>
@@ -101,7 +134,12 @@ export function LearnCard({
       word={word}
       phoneticPreference={phoneticPreference}
       remainingLoops={remainingLoops}
-      headerLeft={<PracticeProgress isReady={isReady} />}
+      headerLeft={
+        <>
+          <PracticeProgress isReady={isReady} />
+          {modeToggleButton}
+        </>
+      }
       headerActions={headerActions}
       showAudioButton={false}
       className="pt-[38px] xl:pt-[46px] pb-2"
@@ -113,7 +151,28 @@ export function LearnCard({
         <div className="h-[56px] xl:h-[64px] shrink-0 flex items-center justify-center px-6 mt-1">
           <WordMeaning word={word} className="text-base xl:text-lg text-gray-200" />
         </div>
-        <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
+
+        {/* 固定高度交互槽位：跟读发音面板与四线三格拼写区严格等高，切换零跳动 */}
+        <div className="h-[124px] xl:h-[132px] shrink-0 flex flex-col items-center justify-center">
+          {speakBeforeSpell && onProceedToSpell && onSkipPronunciation && onBackToSpeak ? (
+            <div className="w-full flex flex-col items-center justify-center">
+              <WordPronunciationPanel
+                key={wordStepKey}
+                word={word}
+                step={pronunciationStep}
+                phoneticPreference={phoneticPreference}
+                onProceedToSpell={onProceedToSpell}
+                onSkipPronunciation={onSkipPronunciation}
+                onBackToSpeak={onBackToSpeak}
+              />
+              {pronunciationStep === 'spell' && (
+                <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
+              )}
+            </div>
+          ) : (
+            <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
+          )}
+        </div>
       </div>
 
       <WordContextPanels

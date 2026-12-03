@@ -17,6 +17,8 @@
  */
 
 import {
+  DOUBAO_TTS3_HOST,
+  DOUBAO_TTS3_MODEL,
   DOUBAO_TTS_ENDPOINT,
   DOUBAO_V3_ENDPOINT,
   doubaoLoudnessRate,
@@ -53,9 +55,11 @@ function explainUpstream(raw: string): string | null {
     m.includes('grant not found') ||
     m.includes('requested resource not granted') ||
     m.includes('resource not granted') ||
+    m.includes('resource id is mismatched') ||
+    m.includes('mismatched') ||
     m.includes('permission denied')
   ) {
-    return '该音色所属服务未开通或未授权：确认控制台已开通对应资源版本，且「资源版本」与音色配套（2.0 音色只能用 seed-tts-2.0，1.0 音色用 seed-tts-1.0）'
+    return '该音色所属服务未开通或未授权：确认控制台已开通对应资源版本，且「资源版本」与音色配套（3.0 / 2.0 分别对应 seed-tts-3.0 / seed-tts-2.0）'
   }
   if (m.includes('quota exceeded') || m.includes('concurrency') || m.includes('rate limit')) {
     return '额度或并发不足：免费额度可能已用完，或同时合成的请求过多，稍后重试'
@@ -248,6 +252,103 @@ async function synthesizeV3(params: {
   return audioResponse(new Uint8Array(merged), CONTENT_TYPE.mp3)
 }
 
+interface Tts3Event {
+  event?: string
+  audio?: string
+  error?: { type?: string; code?: string; message?: string }
+}
+
+/**
+ * 豆包语音合成 3.0（Seed TTS 3.0）单向流式 HTTP 接口：
+ * - 域名 voice.cn-beijing.volces.com，音色放在路径里：POST /api/v3/text-to-speech/{voice_id}/streaming
+ * - 只需 X-Api-Key，不传 X-Api-Resource-Id；模型用请求体 model_id 指定（doubao-seed-tts-3.0）
+ * - 响应为按 event 区分的 JSONL：ready / audio / alignment / final / error
+ */
+async function synthesizeSeedTts3(params: {
+  apiKey: string
+  voiceType: string
+  text: string
+  speed: number
+  volume: number
+}) {
+  const { apiKey, voiceType, text, speed, volume } = params
+  const clampedSpeed = Math.min(2, Math.max(0.5, speed))
+  const clampedVolume = Math.min(2, Math.max(0.5, volume))
+  const url = `${DOUBAO_TTS3_HOST}/api/v3/text-to-speech/${encodeURIComponent(voiceType)}/streaming`
+
+  const upstream = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Api-Key': apiKey.trim(),
+      'X-Request-Id': crypto.randomUUID(),
+    },
+    body: JSON.stringify({
+      text,
+      model_id: DOUBAO_TTS3_MODEL,
+      language_code: 'auto',
+      output_format: { format: 'mp3', sample_rate: 24000 },
+      voice_settings: { speed: clampedSpeed, volume: clampedVolume },
+      enable_subtitle: false,
+    }),
+    signal: AbortSignal.timeout(60000),
+  })
+
+  const raw = await upstream.text()
+  const logid = upstream.headers.get('x-tt-logid')
+
+  const audio: Buffer[] = []
+  let errorMessage: string | null = null
+
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    let ev: Tts3Event
+    try {
+      ev = JSON.parse(line) as Tts3Event
+    } catch {
+      continue
+    }
+    if (ev.event === 'error' || ev.error) {
+      const e = ev.error ?? {}
+      const parts = [e.type, e.code, e.message].filter(Boolean)
+      errorMessage = parts.join(' ').trim() || line.slice(0, 200)
+      break
+    }
+    if (ev.event === 'audio' && ev.audio) {
+      audio.push(Buffer.from(ev.audio, 'base64'))
+    }
+  }
+
+  if (errorMessage) {
+    return fail(errorMessage, upstream.ok ? 502 : upstream.status, errorMessage, logid)
+  }
+
+  if (!upstream.ok) {
+    let message = `语音服务返回 HTTP ${upstream.status}`
+    try {
+      const parsed = JSON.parse(raw) as {
+        error?: { message?: string }
+        message?: string
+      }
+      message = parsed.error?.message || parsed.message || message
+    } catch {
+      if (raw.trim()) message = raw.slice(0, 200)
+    }
+    return fail(message, upstream.status, message === `语音服务返回 HTTP ${upstream.status}` ? undefined : message, logid)
+  }
+
+  if (audio.length === 0) {
+    return fail('语音服务未返回音频数据', 502, raw.slice(0, 300), logid)
+  }
+
+  const merged = Buffer.concat(audio)
+  if (merged.byteLength === 0) {
+    return fail('语音服务返回了空音频', 502, undefined, logid)
+  }
+
+  return audioResponse(new Uint8Array(merged), CONTENT_TYPE.mp3)
+}
+
 async function synthesizeV1(params: {
   appId: string
   accessToken: string
@@ -361,7 +462,7 @@ export async function POST(req: Request) {
     }
     if (!resourceId?.trim()) {
       return Response.json(
-        { error: { message: '缺少资源版本（X-Api-Resource-Id），例如 seed-tts-2.0' } },
+        { error: { message: '缺少资源版本（X-Api-Resource-Id），例如 seed-tts-3.0' } },
         { status: 400 }
       )
     }
@@ -378,10 +479,17 @@ export async function POST(req: Request) {
     }
 
     if (useApiKey) {
+      const normalizedResourceId = (resourceId as string).trim()
+      if (normalizedResourceId === 'seed-tts-3.0') {
+        return await synthesizeSeedTts3({
+          ...common,
+          apiKey: apiKey as string,
+        })
+      }
       return await synthesizeV3({
         ...common,
         apiKey: apiKey as string,
-        resourceId: resourceId as string,
+        resourceId: normalizedResourceId,
       })
     }
 

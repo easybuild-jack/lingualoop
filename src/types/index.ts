@@ -189,6 +189,7 @@ export interface ShortcutConfig {
   restartUnit: string;         // 重做本单元 (默认 Ctrl+R)
   toggleSplit: string;         // 切换音节切分 (默认 Alt+S)
   toggleStar: string;          // 加入/移出生词本 (默认 Alt+W)
+  quickLookup?: string;        // 全局快捷查词/快译 (默认 Ctrl+K)
 }
 
 // ==========================================
