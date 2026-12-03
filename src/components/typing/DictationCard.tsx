@@ -1,13 +1,14 @@
 'use client'
 
 import React from 'react'
-import { Volume2 } from 'lucide-react'
+import { Volume2, Mic, MicOff } from 'lucide-react'
 import type { DictationCueMode, WordItem } from '@/types'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { WordCardShell } from '@/components/typing/WordCardShell'
 import { PracticeProgress } from '@/components/typing/PracticeProgress'
 import { TypingLines } from '@/components/typing/TypingLines'
-import { WordMeaning } from '@/components/word/WordDisplay'
+import { WordMeaning, WORD_HEADER_BUTTON_CLASS } from '@/components/word/WordDisplay'
+import { WordPronunciationPanel, type WordPracticeStep } from '@/components/typing/WordPronunciationPanel'
 import { getWordExamples } from '@/lib/wordExamples'
 import { audioEngine } from '@/core/audioEngine'
 import { InteractiveSentence } from '@/components/sentence/InteractiveSentence'
@@ -24,11 +25,18 @@ interface DictationCardProps {
   remainingLoops?: number
   /** 页面数据是否就绪，用于进度占位 */
   isReady?: boolean
+  wordStepKey?: string
+  speakBeforeSpell?: boolean
+  pronunciationStep?: WordPracticeStep
+  onToggleSpeakBeforeSpell?: () => void
+  onProceedToSpell?: () => void
+  onSkipPronunciation?: () => void
+  onBackToSpeak?: () => void
 }
 
 const DICTATION_AI_SECTIONS = ['core', 'examples'] as const
 /**
- * 默写卡片：英文遮蔽，以中文释义与原声发音为线索，直接进行单词拼写盲打。
+ * 默写卡片：英文遮蔽，支持先听音跟读评分，再进行单词拼写盲打（随时可跳过发音）。
  */
 export function DictationCard({
   word: sourceWord,
@@ -38,6 +46,13 @@ export function DictationCard({
   phoneticPreference,
   remainingLoops = 1,
   isReady = true,
+  wordStepKey = '',
+  speakBeforeSpell = false,
+  pronunciationStep = 'spell',
+  onToggleSpeakBeforeSpell,
+  onProceedToSpell,
+  onSkipPronunciation,
+  onBackToSpeak,
 }: DictationCardProps) {
   const word = useEnsureAiWordSections(sourceWord, DICTATION_AI_SECTIONS)
 
@@ -69,30 +84,82 @@ export function DictationCard({
       phoneticPreference={phoneticPreference}
       remainingLoops={remainingLoops}
       headerLeft={<PracticeProgress isReady={isReady} />}
+      headerActions={
+        onToggleSpeakBeforeSpell ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleSpeakBeforeSpell()
+            }}
+            className={`${WORD_HEADER_BUTTON_CLASS} ${
+              speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+            }`}
+            title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
+            aria-pressed={speakBeforeSpell}
+          >
+            {speakBeforeSpell ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
+            <span>{speakBeforeSpell ? '先读后拼' : '仅拼写'}</span>
+          </button>
+        ) : undefined
+      }
       className="pt-[38px] xl:pt-[46px] pb-2"
     >
       <div className="flex flex-col h-full min-h-0">
         {/* 线索：中文释义，固定高度以容纳两行释义，避免切换单词时上下跳动 */}
         <div className="pt-5 xl:pt-7 h-36 xl:h-40 shrink-0 flex flex-col items-center justify-center px-6">
           <WordMeaning word={word} className="text-xl xl:text-2xl text-white" />
-          <p className="mt-3.5 text-[14px] text-muted-foreground">听发音，拼写出这个单词</p>
+          <p className="mt-3.5 text-[14px] text-muted-foreground">
+            {speakBeforeSpell && pronunciationStep === 'speak'
+              ? '先跟读发音，随后拼写出这个单词'
+              : '听发音，拼写出这个单词'}
+          </p>
         </div>
 
+        {/* 固定高度交互槽位：跟读发音面板与四线三格拼写区严格等高，切换零跳动 */}
         <div
-          className="relative w-full mt-2 xl:mt-3 cursor-pointer"
+          className="relative w-full h-[124px] xl:h-[132px] shrink-0 flex flex-col items-center justify-center cursor-pointer"
           onClick={() => {
             if (typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
               (document.activeElement as HTMLElement).blur()
             }
           }}
         >
-          <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
-          <p
-            className="pointer-events-none absolute left-0 right-0 -bottom-6 h-5 text-center text-xs text-destructive"
-            aria-live="polite"
-          >
-            {hasTypo ? '字母输入错误，请按退格键 (Backspace) 修正' : ''}
-          </p>
+          {speakBeforeSpell && onProceedToSpell && onSkipPronunciation && onBackToSpeak ? (
+            <div className="w-full flex flex-col items-center justify-center">
+              <WordPronunciationPanel
+                key={wordStepKey}
+                word={word}
+                step={pronunciationStep}
+                phoneticPreference={phoneticPreference}
+                hideWordText
+                onProceedToSpell={onProceedToSpell}
+                onSkipPronunciation={onSkipPronunciation}
+                onBackToSpeak={onBackToSpeak}
+              />
+              {pronunciationStep === 'spell' && (
+                <>
+                  <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
+                  <p
+                    className="pointer-events-none absolute left-0 right-0 -bottom-4 h-5 text-center text-xs text-destructive"
+                    aria-live="polite"
+                  >
+                    {hasTypo ? '字母输入错误，请按退格键 (Backspace) 修正' : ''}
+                  </p>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <TypingLines target={word.name} currentInput={currentInput} hasTypo={hasTypo} />
+              <p
+                className="pointer-events-none absolute left-0 right-0 -bottom-4 h-5 text-center text-xs text-destructive"
+                aria-live="polite"
+              >
+                {hasTypo ? '字母输入错误，请按退格键 (Backspace) 修正' : ''}
+              </p>
+            </>
+          )}
         </div>
 
         {/* 下半区：语境例句填空，适当下移使上下留白比例与学习页更均衡 */}
