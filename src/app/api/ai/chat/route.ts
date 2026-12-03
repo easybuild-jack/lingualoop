@@ -27,7 +27,7 @@ export async function POST(req: Request) {
         Authorization: `Bearer ${apiKey.trim()}`,
       },
       body: JSON.stringify({
-        model: model || 'deepseek-chat',
+        model: model || 'deepseek-flash',
         messages,
         temperature,
         max_tokens: maxTokens,

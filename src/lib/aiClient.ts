@@ -79,7 +79,7 @@ export async function testAiConnection(
         Authorization: `Bearer ${config.apiKey.trim()}`,
       },
       body: JSON.stringify({
-        model: config.model || 'deepseek-chat',
+        model: config.model || 'deepseek-flash',
         messages: [{ role: 'user', content: 'Hi' }],
         max_tokens: 5,
         temperature: 0.1,
@@ -400,7 +400,7 @@ export async function callAiChatCompletion(
 
     if (typeof reply !== 'string' || !reply.trim()) {
       if (choice?.message?.reasoning_content) {
-        throw new Error('思考模型（如 R1/Reasoner）在推理阶段耗尽了 Token，未输出最终单词数据。已自动优化模型参数，请重试或在设置中选择 deepseek-chat。')
+        throw new Error('思考模型（如 R1/Reasoner）在推理阶段耗尽了 Token，未输出最终单词数据。已自动优化模型参数，请重试或在设置中选择 deepseek-flash。')
       }
       throw new Error('模型未返回合法的文本内容，请检查模型服务或 API 配置。')
     }
@@ -450,7 +450,7 @@ export async function callAiChatCompletion(
         }
 
         if (choice?.message?.reasoning_content) {
-          throw new Error('思考模型（如 R1/Reasoner）在推理阶段耗尽了 Token，未输出最终单词数据。已自动优化模型参数，请重试或在设置中选择 deepseek-chat。')
+          throw new Error('思考模型（如 R1/Reasoner）在推理阶段耗尽了 Token，未输出最终单词数据。已自动优化模型参数，请重试或在设置中选择 deepseek-flash。')
         }
       } else {
         const errJson = await proxyRes.json().catch(() => null)
@@ -479,7 +479,7 @@ export async function callAiChatCompletion(
 }
 
 function resolveDictionaryConfig(config: AiClientConfig, maxTokens: number): AiClientConfig {
-  let model = config.model?.trim() || 'deepseek-chat'
+  let model = config.model?.trim() || 'deepseek-flash'
   const lowerModel = model.toLowerCase()
   const lowerEndpoint = (config.endpoint || '').toLowerCase()
 
@@ -487,7 +487,7 @@ function resolveDictionaryConfig(config: AiClientConfig, maxTokens: number): AiC
     if (lowerEndpoint.includes('siliconflow')) {
       model = 'deepseek-ai/DeepSeek-V3'
     } else {
-      model = 'deepseek-chat'
+      model = 'deepseek-flash'
     }
   }
 
