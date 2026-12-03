@@ -1,8 +1,9 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Keyboard, Pause, Send, Square } from 'lucide-react'
+import { Keyboard, Loader2, Pause, Send, Square } from 'lucide-react'
 import { useSpeakingStore, PHASE_LABEL, type SpeakingSubtitleMode } from '@/store/useSpeakingStore'
+import { getScenario } from '@/lib/speaking/scenarios'
 import { SpeakingMessageItem } from './SpeakingMessageItem'
 import { SpeakingMicButton } from './SpeakingMicButton'
 import { SpeakingWave } from './SpeakingWave'
@@ -17,6 +18,9 @@ const SPEEDS = [0.8, 1, 1.2]
 export function SpeakingChat() {
   const messages = useSpeakingStore((s) => s.messages)
   const phase = useSpeakingStore((s) => s.phase)
+  const scenarioId = useSpeakingStore((s) => s.scenarioId)
+  const customTopic = useSpeakingStore((s) => s.customTopic)
+  const level = useSpeakingStore((s) => s.level)
   const talkMode = useSpeakingStore((s) => s.talkMode)
   const conversationActive = useSpeakingStore((s) => s.conversationActive)
   const hasSpoken = useSpeakingStore((s) => s.hasSpoken)
@@ -45,8 +49,10 @@ export function SpeakingChat() {
     setDraft('')
   }
 
-  const waiting = phase === 'recognizing' || phase === 'thinking'
+  const preparing = phase === 'preparing'
+  const waiting = preparing || phase === 'recognizing' || phase === 'thinking'
   const isAuto = talkMode === 'auto'
+  const sceneTitle = customTopic.trim() || getScenario(scenarioId).title
 
   const statusText = (() => {
     if (!isAuto) return phase === 'idle' ? '按住麦克风说话' : PHASE_LABEL[phase]
@@ -91,10 +97,26 @@ export function SpeakingChat() {
       </div>
 
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3.5 py-4 space-y-4">
-        {messages.map((m) => (
-          <SpeakingMessageItem key={m.id} msg={m} />
-        ))}
-        {waiting && (
+        {preparing && messages.length === 0 ? (
+          <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-6 gap-3">
+            <div className="relative flex items-center justify-center">
+              <img src="/logo222.png" alt="" className="size-12 object-contain -scale-x-100 opacity-90" />
+              <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-background border border-border flex items-center justify-center">
+                <Loader2 className="size-3 text-primary animate-spin" />
+              </span>
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-medium text-foreground">正在创建对话场景…</div>
+              <div className="text-xs text-muted-foreground">
+                {sceneTitle} · {level} 难度
+              </div>
+              <div className="text-xs text-muted-foreground/80">准备完成后将自动朗读开场白，正式开始对话</div>
+            </div>
+          </div>
+        ) : (
+          messages.map((m) => <SpeakingMessageItem key={m.id} msg={m} />)
+        )}
+        {(phase === 'recognizing' || phase === 'thinking') && (
           <div className={`flex ${phase === 'recognizing' ? 'justify-end' : 'items-center gap-2'}`}>
             {phase === 'thinking' && <img src="/logo222.png" alt="" className="size-8 object-contain -scale-x-100" />}
             <div className="px-4 py-2.5 rounded-2xl bg-muted/60 border border-border flex items-center gap-1">
@@ -154,8 +176,9 @@ export function SpeakingChat() {
             <button
               type="button"
               title="文字输入"
+              disabled={preparing}
               onClick={() => setTyping((v) => !v)}
-              className={`size-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+              className={`size-9 rounded-full flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                 typing ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
             >

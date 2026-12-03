@@ -550,7 +550,7 @@ export function SpeakingTtsPanel({ onGoAiModels }: { onGoAiModels: () => void })
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-white">资源版本（X-Api-Resource-Id）</label>
+                  <label className="text-xs font-semibold text-white">模型版本</label>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {DOUBAO_RESOURCE_OPTIONS.map((opt) => (
                       <button
@@ -663,7 +663,9 @@ export function SpeakingTtsPanel({ onGoAiModels }: { onGoAiModels: () => void })
               <p className="text-[12px] text-muted-foreground leading-relaxed">
                 语速不在这里设：由准备页「语速 0.8x / 1.0x / 1.2x」控制，
                 {doubao.authMode === 'apikey'
-                  ? '合成时换算成 speech_rate；音量换算成 loudness_rate。'
+                  ? voiceFamily === '3.0'
+                    ? '3.0 接口直传 voice_settings.speed / volume 倍率。'
+                    : '合成时换算成 speech_rate；音量换算成 loudness_rate。'
                   : '合成时换算成 speed_ratio；音量换算成 volume_ratio。'}
                 {doubao.authMode === 'apikey' ? ' API Key 模式输出固定为 mp3（流式接口对 wav 支持不佳）。' : ''}
               </p>
@@ -818,9 +820,11 @@ export function SpeakingTtsPanel({ onGoAiModels }: { onGoAiModels: () => void })
                   <div className="flex items-start gap-2 text-[12px] text-amber-200 leading-relaxed">
                     <TriangleAlert className="size-3.5 shrink-0 mt-0.5" />
                     <span>
-                      {voiceFamily === '1.0'
-                        ? '绑定的音色与旧版 V1 接口不配套，合成会报 requested resource not granted。V1 接口请使用 1.0 音色（*_moon_bigtts / *_mars_bigtts）。'
-                        : '绑定的音色与当前资源版本不配套，合成会报 requested resource not granted。3.0 / 2.0 资源请使用对应版本的音色（勿填旧版 *_moon_bigtts / *_mars_bigtts）。'}
+                      {voiceFamily === '3.0'
+                        ? '绑定的音色与 3.0 资源版本不配套，合成会报 requested resource not granted。3.0 资源请使用 *_v3_uranus_bigtts 音色（不能混用 2.0 的 *_uranus_bigtts）。'
+                        : voiceFamily === '2.0'
+                          ? '绑定的音色与 2.0 资源版本不配套，合成会报 requested resource not granted。2.0 资源只能用 *_uranus_bigtts 音色（不含 _v3_）。'
+                          : '绑定的音色与旧版 V1 接口不配套，合成会报 requested resource not granted。V1 接口请使用 1.0 音色（*_moon_bigtts / *_mars_bigtts）。'}
                     </span>
                   </div>
                   <button
@@ -852,9 +856,11 @@ export function SpeakingTtsPanel({ onGoAiModels }: { onGoAiModels: () => void })
                           onChange={(e) => setTtsVoice(cloudProvider, slot, e.target.value.trim())}
                           placeholder={
                             cloudProvider === 'doubao'
-                              ? voiceFamily !== '1.0'
-                                ? '音色 ID，例如 en_female_jane_uranus_bigtts'
-                                : '音色 ID，例如 en_female_mars_bigtts'
+                              ? voiceFamily === '3.0'
+                                ? '音色 ID，例如 multi_female_myra_v3_uranus_bigtts'
+                                : voiceFamily === '2.0'
+                                  ? '音色 ID，例如 en_female_jane_uranus_bigtts'
+                                  : '音色 ID，例如 en_female_mars_bigtts'
                               : '音色名，例如 Cherry'
                           }
                           className={`w-full bg-black/20 border rounded-md px-3 py-2 text-xs font-mono text-white placeholder:text-muted-foreground/60 focus:outline-none ${value ? 'border-border focus:border-primary/60' : 'border-rose-500/40 focus:border-rose-400'

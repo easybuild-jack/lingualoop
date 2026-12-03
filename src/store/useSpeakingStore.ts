@@ -28,7 +28,12 @@ import {
   type SpeakingAsrConfig,
 } from '@/lib/speaking/asrConfig'
 import { isRecordingSupported, startVoiceRecording, type VoiceRecording } from '@/lib/speaking/recorder'
-import { requestSpeakingTurn, translateReplyToChinese, type SpeakingHistoryItem } from '@/lib/speaking/chatEngine'
+import {
+  requestSpeakingOpening,
+  requestSpeakingTurn,
+  translateReplyToChinese,
+  type SpeakingHistoryItem,
+} from '@/lib/speaking/chatEngine'
 import { speakSentences, stopSpeaking, unlockAudioPlayback } from '@/lib/speaking/speechPlayer'
 import { isSpeechRecognitionSupported, startSpeechCapture, type SpeechCapture } from '@/lib/speaking/speechRecognition'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
@@ -37,7 +42,7 @@ import type { AiClientConfig } from '@/lib/aiClient'
 export type SpeakingWindowMode = 'expanded' | 'mini'
 export type SpeakingSubtitleMode = 'en' | 'bi' | 'off'
 export type SpeakingView = 'setup' | 'chat' | 'summary'
-export type SpeakingPhase = 'idle' | 'listening' | 'recognizing' | 'thinking' | 'speaking'
+export type SpeakingPhase = 'idle' | 'preparing' | 'listening' | 'recognizing' | 'thinking' | 'speaking'
 export type SpeakingTalkMode = 'auto' | 'hold'
 
 export interface SpeakingMessage {
@@ -60,6 +65,7 @@ export interface SpeakingAnchor {
 
 export const PHASE_LABEL: Record<SpeakingPhase, string> = {
   idle: '点击开始对话',
+  preparing: '正在创建对话场景…',
   listening: '正在聆听，说完自动发送',
   recognizing: '识别中…',
   thinking: '思考中…',
@@ -69,6 +75,10 @@ export const PHASE_LABEL: Record<SpeakingPhase, string> = {
 export const EXPANDED_MIN = { w: 420, h: 480 }
 export const EXPANDED_DEFAULT = { w: 680, h: 700 }
 const MIN_PRESS_MS = 350
+/** 创建对话场景的最短过渡时长，避免模型秒回时切换过快 */
+const MIN_PREPARE_MS = 2000
+/** 动态生成开场白的超时上限，超时后自动降级为默认开场白 */
+const OPENING_TIMEOUT_MS = 15000
 
 interface SpeakingState {
   isOpen: boolean
@@ -309,7 +319,7 @@ export const useSpeakingStore = create<SpeakingState>()(
       /** 启动收音（支持按住模式与自然连续对话 VAD 自动判停） */
       const startListeningInternal = (isAuto: boolean) => {
         const { phase, asr, tts } = get()
-        if (phase === 'recognizing' || phase === 'thinking') return
+        if (phase === 'preparing' || phase === 'recognizing' || phase === 'thinking') return
 
         interrupt()
         pressStartedAt = Date.now()
@@ -541,6 +551,7 @@ export const useSpeakingStore = create<SpeakingState>()(
             aiConfig,
             {
               scenario: getScenario(snapshot.scenarioId),
+              customTopic: snapshot.customTopic,
               level: snapshot.level,
               correction: snapshot.correction,
               history,
@@ -700,27 +711,114 @@ export const useSpeakingStore = create<SpeakingState>()(
           interrupt()
           resetTranslations()
           unlockAudioPlayback()
-          const sc = getScenario(get().scenarioId)
-          const greet: SpeakingMessage = {
-            id: uid('ai'),
-            role: 'ai',
-            sentences: sc.greeting,
-            zh: sc.greetingZh,
-          }
+
+          const snapshot = get()
+          const sc = getScenario(snapshot.scenarioId)
+          const topic = snapshot.customTopic.trim()
+          const aiConfig = useAiAssistantStore.getState().aiConfig
+          const chatReady = isChatModelReady(aiConfig)
+
+          const myTurn = turnSeq
+          const startedAt = Date.now()
+          const abort = new AbortController()
+          activeAbort = abort
+
           set({
             view: 'chat',
-            messages: [greet],
+            messages: [],
             revealedIds: [],
             turnIndex: 0,
-            startedAt: Date.now(),
+            startedAt,
             endedAt: null,
             savedVocab: [],
-            phase: 'thinking',
+            phase: 'preparing',
             interim: '',
             notice: null,
             conversationActive: false,
           })
-          void playMessage(greet)
+
+          const waitMinDelay = () => {
+            const remain = MIN_PREPARE_MS - (Date.now() - startedAt)
+            if (remain <= 0 || abort.signal.aborted) return Promise.resolve()
+            return new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, remain)
+              abort.signal.addEventListener(
+                'abort',
+                () => {
+                  clearTimeout(timer)
+                  resolve()
+                },
+                { once: true }
+              )
+            })
+          }
+
+          const buildFallbackGreeting = (): SpeakingMessage => ({
+            id: uid('ai'),
+            role: 'ai',
+            sentences: topic
+              ? [`Hi! I'm glad we can chat about ${topic} today.`, 'Where would you like to start?']
+              : sc.greeting,
+            zh: topic ? `你好！很高兴今天和你聊聊「${topic}」，你想从哪里开始呢？` : sc.greetingZh,
+          })
+
+          void (async () => {
+            let greet: SpeakingMessage | null = null
+            let fallbackNotice: string | null = null
+
+            if (chatReady.ready) {
+              const reqAbort = new AbortController()
+              let timedOut = false
+              const onParentAbort = () => reqAbort.abort()
+              abort.signal.addEventListener('abort', onParentAbort, { once: true })
+              const timeoutTimer = setTimeout(() => {
+                timedOut = true
+                reqAbort.abort()
+              }, OPENING_TIMEOUT_MS)
+
+              try {
+                const reply = await requestSpeakingOpening(
+                  aiConfig,
+                  {
+                    scenario: sc,
+                    customTopic: topic,
+                    level: snapshot.level,
+                    correction: snapshot.correction,
+                  },
+                  reqAbort.signal
+                )
+                if (!abort.signal.aborted && myTurn === turnSeq) {
+                  greet = {
+                    id: uid('ai'),
+                    role: 'ai',
+                    sentences: reply.sentences,
+                    zh: reply.zh,
+                    vocab: reply.vocab,
+                  }
+                }
+              } catch {
+                if (!abort.signal.aborted && myTurn === turnSeq) {
+                  fallbackNotice = timedOut
+                    ? '创建开场白超时，已切换为默认开场白'
+                    : '开场白生成失败，已切换为默认开场白'
+                }
+              } finally {
+                clearTimeout(timeoutTimer)
+                abort.signal.removeEventListener('abort', onParentAbort)
+              }
+            }
+
+            await waitMinDelay()
+            if (activeAbort === abort) activeAbort = null
+            if (abort.signal.aborted || myTurn !== turnSeq) return
+
+            const finalGreet = greet ?? buildFallbackGreeting()
+            set({ messages: [finalGreet] })
+            if (fallbackNotice) setNotice(fallbackNotice, 4500)
+            if (!finalGreet.zh && chatReady.ready) void fillTranslation(finalGreet, aiConfig)
+
+            await playMessage(finalGreet)
+          })()
         },
 
         pressMic: () => startListeningInternal(false),
@@ -729,7 +827,7 @@ export const useSpeakingStore = create<SpeakingState>()(
 
         toggleAutoMic: () => {
           const { phase, conversationActive, hasSpoken } = get()
-          if (phase === 'recognizing' || phase === 'thinking') return
+          if (phase === 'preparing' || phase === 'recognizing' || phase === 'thinking') return
 
           // 正在收音时：已开口则立即发送当前句；未开口则暂停连续对话
           if (phase === 'listening') {
@@ -768,13 +866,13 @@ export const useSpeakingStore = create<SpeakingState>()(
         sendText: (text) => {
           const t = text.trim()
           const { phase } = get()
-          if (!t || phase === 'recognizing' || phase === 'thinking') return
+          if (!t || phase === 'preparing' || phase === 'recognizing' || phase === 'thinking') return
           void runTurn(t)
         },
 
         replay: (msgId, slow) => {
           const msg = get().messages.find((m) => m.id === msgId)
-          if (!msg || get().phase === 'listening') return
+          if (!msg || get().phase === 'listening' || get().phase === 'preparing') return
           const speed = slow ? Math.max(0.5, get().speed * 0.75) : get().speed
           void playMessage(msg, speed)
         },
