@@ -83,25 +83,27 @@ export function DictationCard({
       word={word}
       phoneticPreference={phoneticPreference}
       remainingLoops={remainingLoops}
-      headerLeft={<PracticeProgress isReady={isReady} />}
-      headerActions={
-        onToggleSpeakBeforeSpell ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggleSpeakBeforeSpell()
-            }}
-            className={`${WORD_HEADER_BUTTON_CLASS} ${
-              speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-            title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
-            aria-pressed={speakBeforeSpell}
-          >
-            {speakBeforeSpell ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
-            <span>{speakBeforeSpell ? '先读后拼' : '仅拼写'}</span>
-          </button>
-        ) : undefined
+      headerLeft={
+        <>
+          <PracticeProgress isReady={isReady} />
+          {onToggleSpeakBeforeSpell && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSpeakBeforeSpell()
+              }}
+              className={`${WORD_HEADER_BUTTON_CLASS} ${
+                speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+              title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
+              aria-pressed={speakBeforeSpell}
+            >
+              {speakBeforeSpell ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
+              <span>{speakBeforeSpell ? '先读后拼' : '仅拼写'}</span>
+            </button>
+          )}
+        </>
       }
       className="pt-[38px] xl:pt-[46px] pb-2"
     >

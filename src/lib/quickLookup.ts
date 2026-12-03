@@ -91,7 +91,7 @@ export type QuickTranslateOutcome =
   | { status: 'error'; message: string }
 
 function resolveFastTranslateConfig(config: AiClientConfig): AiClientConfig {
-  let model = config.model?.trim() || 'deepseek-chat'
+  let model = config.model?.trim() || 'deepseek-flash'
   const lowerModel = model.toLowerCase()
   const lowerEndpoint = (config.endpoint || '').toLowerCase()
 
@@ -99,7 +99,7 @@ function resolveFastTranslateConfig(config: AiClientConfig): AiClientConfig {
     if (lowerEndpoint.includes('siliconflow')) {
       model = 'deepseek-ai/DeepSeek-V3'
     } else if (lowerEndpoint.includes('deepseek')) {
-      model = 'deepseek-chat'
+      model = 'deepseek-flash'
     }
   }
 

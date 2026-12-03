@@ -30,7 +30,7 @@ const POLISH_SYSTEM_PROMPT = `你是语音输入整理助手。用户刚刚通�
 
 /** 润色任务需要低延迟，若是深度思考模型则优先降级到对应的快速对话模型 */
 function resolveFastPolishConfig(config: AiClientConfig): AiClientConfig {
-  let model = config.model?.trim() || 'deepseek-chat'
+  let model = config.model?.trim() || 'deepseek-flash'
   const lowerModel = model.toLowerCase()
   const lowerEndpoint = (config.endpoint || '').toLowerCase()
 
@@ -38,7 +38,7 @@ function resolveFastPolishConfig(config: AiClientConfig): AiClientConfig {
     if (lowerEndpoint.includes('siliconflow')) {
       model = 'deepseek-ai/DeepSeek-V3'
     } else if (lowerEndpoint.includes('deepseek')) {
-      model = 'deepseek-chat'
+      model = 'deepseek-flash'
     }
   }
 
