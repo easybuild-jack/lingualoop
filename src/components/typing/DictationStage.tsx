@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useTypingKeyboard } from '@/hooks/useTypingKeyboard'
 import { DictationCard } from '@/components/typing/DictationCard'
@@ -9,18 +9,27 @@ import { UnitCompleteCard } from '@/components/typing/UnitCompleteCard'
 import { UnitLoadingSkeleton } from '@/components/typing/UnitLoadingSkeleton'
 import { EmptyUnitState, StartOverlay } from '@/components/typing/PracticeStageStates'
 
+const SPEAK_BEFORE_SPELL_KEY = 'lingualoop_speak_before_spell_v1'
+
+function loadSpeakBeforeSpellPref(): boolean {
+  if (typeof window === 'undefined') return true
+  const raw = localStorage.getItem(SPEAK_BEFORE_SPELL_KEY)
+  return raw === null ? true : raw === 'true'
+}
+
 interface DictationStageProps {
   isReady?: boolean
   hasStarted?: boolean
   onStartDictation?: () => void
 }
 
-/** 默写单词舞台：英文遮蔽，听音与中文释义提示 → 拼写盲打 */
+/** 默写单词舞台：英文遮蔽，支持「先听音跟读评分 → 后拼写盲打（可随时跳过）」 */
 export function DictationStage({
   isReady = true,
   hasStarted = true,
   onStartDictation,
 }: DictationStageProps) {
+  const activeWordIndex = useWorkspaceStore((s) => s.activeWordIndex)
   const currentWord = useWorkspaceStore((s) => s.currentLoadedWords[s.activeWordIndex])
   const isUnitLoading = useWorkspaceStore((s) => s.isUnitLoading)
   const currentInput = useWorkspaceStore((s) => s.currentInput)
@@ -30,8 +39,34 @@ export function DictationStage({
   const currentWordRemainingLoops = useWorkspaceStore((s) => s.currentWordRemainingLoops)
   const isUnitFinished = useWorkspaceStore((s) => s.isUnitFinished)
 
-  // 默写卡键盘监听：支持按住 Tab 偷看；未点击「开始默写」前禁用键盘输入
-  useTypingKeyboard({ enablePeek: true, disabled: !hasStarted })
+  const [speakBeforeSpell, setSpeakBeforeSpell] = useState<boolean>(loadSpeakBeforeSpellPref)
+  const [completedSpeakKey, setCompletedSpeakKey] = useState<string | null>(null)
+
+  const wordStepKey = currentWord ? `${activeWordIndex}_${currentWord.id}` : ''
+  const pronunciationStep: 'speak' | 'spell' =
+    speakBeforeSpell && wordStepKey && completedSpeakKey !== wordStepKey ? 'speak' : 'spell'
+
+  const setSpeakBeforeSpellPref = (next: boolean) => {
+    setSpeakBeforeSpell(next)
+    if (next) {
+      setCompletedSpeakKey(null)
+    }
+    try {
+      localStorage.setItem(SPEAK_BEFORE_SPELL_KEY, String(next))
+    } catch {
+      // ignore storage error
+    }
+  }
+
+  const toggleSpeakBeforeSpell = () => {
+    setSpeakBeforeSpellPref(!speakBeforeSpell)
+  }
+
+  // 默写卡键盘监听：处于未开始或「先跟读发音」阶段时禁用字母输入
+  useTypingKeyboard({
+    enablePeek: true,
+    disabled: !hasStarted || pronunciationStep === 'speak',
+  })
 
   // 未开始时支持按 Space 或 Enter 键开始默写
   useEffect(() => {
@@ -80,6 +115,13 @@ export function DictationStage({
                 phoneticPreference={phoneticPreference}
                 remainingLoops={currentWordRemainingLoops}
                 isReady={isReady}
+                wordStepKey={wordStepKey}
+                speakBeforeSpell={speakBeforeSpell}
+                pronunciationStep={pronunciationStep}
+                onToggleSpeakBeforeSpell={toggleSpeakBeforeSpell}
+                onProceedToSpell={() => setCompletedSpeakKey(wordStepKey)}
+                onSkipPronunciation={() => setSpeakBeforeSpellPref(false)}
+                onBackToSpeak={() => setCompletedSpeakKey(null)}
               />
 
               {/* 未点击「开始默写」时的沉浸引导蒙层 */}

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useTypingKeyboard } from '@/hooks/useTypingKeyboard'
 import { LearnCard } from '@/components/typing/LearnCard'
@@ -9,18 +9,27 @@ import { UnitCompleteCard } from '@/components/typing/UnitCompleteCard'
 import { UnitLoadingSkeleton } from '@/components/typing/UnitLoadingSkeleton'
 import { EmptyUnitState, StartOverlay } from '@/components/typing/PracticeStageStates'
 
+const SPEAK_BEFORE_SPELL_KEY = 'lingualoop_speak_before_spell_v1'
+
+function loadSpeakBeforeSpellPref(): boolean {
+  if (typeof window === 'undefined') return true
+  const raw = localStorage.getItem(SPEAK_BEFORE_SPELL_KEY)
+  return raw === null ? true : raw === 'true'
+}
+
 interface LearnStageProps {
   isReady?: boolean
   hasStarted?: boolean
   onStartLearning?: () => void
 }
 
-/** 跟学舞台：单词全程可见，专注拼读与构词法跟打 */
+/** 跟学舞台：单词全程可见，支持「先跟读发音评分 → 后拼写跟打（可随时跳过）」 */
 export function LearnStage({
   isReady = true,
   hasStarted = true,
   onStartLearning,
 }: LearnStageProps) {
+  const activeWordIndex = useWorkspaceStore((s) => s.activeWordIndex)
   const currentWord = useWorkspaceStore((s) => s.currentLoadedWords[s.activeWordIndex])
   const isUnitLoading = useWorkspaceStore((s) => s.isUnitLoading)
   const currentInput = useWorkspaceStore((s) => s.currentInput)
@@ -29,8 +38,34 @@ export function LearnStage({
   const currentWordRemainingLoops = useWorkspaceStore((s) => s.currentWordRemainingLoops)
   const isUnitFinished = useWorkspaceStore((s) => s.isUnitFinished)
 
-  // 跟学页单词常驻可见，未点击「开始学习」前禁用键盘输入
-  useTypingKeyboard({ enablePeek: false, disabled: !hasStarted })
+  const [speakBeforeSpell, setSpeakBeforeSpell] = useState<boolean>(loadSpeakBeforeSpellPref)
+  const [completedSpeakKey, setCompletedSpeakKey] = useState<string | null>(null)
+
+  const wordStepKey = currentWord ? `${activeWordIndex}_${currentWord.id}` : ''
+  const pronunciationStep: 'speak' | 'spell' =
+    speakBeforeSpell && wordStepKey && completedSpeakKey !== wordStepKey ? 'speak' : 'spell'
+
+  const setSpeakBeforeSpellPref = (next: boolean) => {
+    setSpeakBeforeSpell(next)
+    if (next) {
+      setCompletedSpeakKey(null)
+    }
+    try {
+      localStorage.setItem(SPEAK_BEFORE_SPELL_KEY, String(next))
+    } catch {
+      // ignore storage error
+    }
+  }
+
+  const toggleSpeakBeforeSpell = () => {
+    setSpeakBeforeSpellPref(!speakBeforeSpell)
+  }
+
+  // 跟学页在未开始或处于「先跟读发音」阶段时禁用字母跟打输入
+  useTypingKeyboard({
+    enablePeek: false,
+    disabled: !hasStarted || pronunciationStep === 'speak',
+  })
 
   // 未开始时支持按 Space 或 Enter 键开始学习
   useEffect(() => {
@@ -78,6 +113,13 @@ export function LearnStage({
                 phoneticPreference={phoneticPreference}
                 remainingLoops={currentWordRemainingLoops}
                 isReady={isReady}
+                wordStepKey={wordStepKey}
+                speakBeforeSpell={speakBeforeSpell}
+                pronunciationStep={pronunciationStep}
+                onToggleSpeakBeforeSpell={toggleSpeakBeforeSpell}
+                onProceedToSpell={() => setCompletedSpeakKey(wordStepKey)}
+                onSkipPronunciation={() => setSpeakBeforeSpellPref(false)}
+                onBackToSpeak={() => setCompletedSpeakKey(null)}
               />
 
               {/* 未点击「开始学习」时的沉浸引导蒙层 */}
