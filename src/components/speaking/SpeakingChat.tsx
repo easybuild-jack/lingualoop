@@ -132,7 +132,7 @@ export function SpeakingChat() {
         )}
       </div>
 
-      {typing && (
+      {typing && !preparing && (
         <div className="shrink-0 px-3.5 pt-3 flex items-center gap-2">
           <input
             autoFocus

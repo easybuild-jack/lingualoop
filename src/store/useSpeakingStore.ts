@@ -697,6 +697,10 @@ export const useSpeakingStore = create<SpeakingState>()(
           })),
         resetAsr: () => set({ asr: SPEAKING_ASR_DEFAULT }),
         setTalkMode: (talkMode) => {
+          if (get().phase === 'preparing') {
+            set({ talkMode })
+            return
+          }
           interrupt()
           set({ talkMode, conversationActive: false, phase: 'idle', interim: '' })
         },
@@ -753,14 +757,22 @@ export const useSpeakingStore = create<SpeakingState>()(
             })
           }
 
-          const buildFallbackGreeting = (): SpeakingMessage => ({
-            id: uid('ai'),
-            role: 'ai',
-            sentences: topic
-              ? [`Hi! I'm glad we can chat about ${topic} today.`, 'Where would you like to start?']
-              : sc.greeting,
-            zh: topic ? `你好！很高兴今天和你聊聊「${topic}」，你想从哪里开始呢？` : sc.greetingZh,
-          })
+          const buildFallbackGreeting = (): SpeakingMessage => {
+            const englishTopic = topic && /^[\x20-\x7E]+$/.test(topic) ? topic : null
+            return {
+              id: uid('ai'),
+              role: 'ai',
+              sentences: topic
+                ? [
+                    englishTopic
+                      ? `Hi! I'm glad we can chat about ${englishTopic} today.`
+                      : `Hi! I'm glad we can chat about your topic today.`,
+                    'Where would you like to start?',
+                  ]
+                : sc.greeting,
+              zh: topic ? `你好！很高兴今天和你聊聊「${topic}」，你想从哪里开始呢？` : sc.greetingZh,
+            }
+          }
 
           void (async () => {
             let greet: SpeakingMessage | null = null
