@@ -4,23 +4,21 @@ import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  BookOpen,
-  AlertCircle,
+  Library,
+  BookMarked,
   Settings,
   GraduationCap,
   PenLine,
   Sprout,
   SpellCheck,
   Languages,
-  Keyboard,
-  BookA,
+  Headphones,
+  BookOpenText,
   Mic,
-  Radio,
-  BookText,
-  MessagesSquare,
+  PanelBottom,
 } from 'lucide-react'
+import { DictionaryIcon, PhoneticLearnIcon } from './NavIcons'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useSpeakingStore } from '@/store/useSpeakingStore'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
 
 interface NavItem {
@@ -33,26 +31,26 @@ interface NavItem {
 export function AppSidebar() {
   const pathname = usePathname()
   const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen)
-  const speakingOpen = useSpeakingStore((state) => state.isOpen)
-  const toggleSpeaking = useSpeakingStore((state) => state.toggle)
+  const navLayout = useWorkspaceStore((state) => state.navLayout)
+  const setNavLayout = useWorkspaceStore((state) => state.setNavLayout)
 
   const navItems: NavItem[] = [
-    { label: '单词查询', icon: BookA, href: '/dictionary' },
+    { label: '单词查询', icon: DictionaryIcon, href: '/dictionary' },
     { label: '单词学习', icon: GraduationCap, href: '/learn' },
     { label: '单词默写', icon: PenLine, href: '/dictation' },
-    { label: '音标学习', icon: Mic, href: '/phonetics/learn' },
-    { label: '音标练习', icon: Keyboard, href: '/phonetics' },
-    { label: '词库管理', icon: BookOpen, href: '/books' },
-    { label: '生错词本', icon: AlertCircle, href: '/errors' },
+    { label: '音标学习', icon: PhoneticLearnIcon, href: '/phonetics/learn' },
+    { label: '音标练习', icon: Mic, href: '/phonetics' },
+    { label: '词库管理', icon: Library, href: '/books' },
+    { label: '生错词本', icon: BookMarked, href: '/errors' },
     { label: '词根词缀', icon: Sprout, href: '/roots' },
     { label: '基础语法', icon: SpellCheck, href: '/grammar' },
-    { label: '听力广场', icon: Radio, href: '/radio' },
+    { label: '听力广场', icon: Headphones, href: '/radio' },
     { label: '句子翻译', icon: Languages, href: '/translate' },
-    { label: '文章阅读', icon: BookText, href: '/reading' },
+    { label: '文章阅读', icon: BookOpenText, href: '/reading' },
   ]
 
-  // 登录页等独立页面不展示侧边栏
-  if (isChromelessRoute(pathname)) return null
+  // 登录页等独立页面或已切换到底部 Dock 模式时不展示左侧栏
+  if (navLayout === 'dock' || isChromelessRoute(pathname)) return null
 
   return (
     <aside
@@ -125,28 +123,24 @@ export function AppSidebar() {
             </Link>
           )
         })}
-        <button
-          type="button"
-          onClick={toggleSpeaking}
-          className={`relative w-full flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm transition-colors cursor-pointer ${
-            speakingOpen
-              ? 'bg-muted text-foreground font-medium'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-          }`}
-        >
-          <MessagesSquare className={`size-4 shrink-0 ${speakingOpen ? 'text-primary' : ''}`} />
-          <span className="truncate">口语陪练</span>
-          {speakingOpen && <span className="ml-auto size-1.5 rounded-full bg-primary" />}
-        </button>
       </nav>
 
-      <div className="shrink-0 pt-3 mt-2 border-t border-border">
+      <div className="shrink-0 pt-3 mt-2 border-t border-border flex items-center gap-1">
         <button
           onClick={() => setSettingsModalOpen(true)}
-          className="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          className="flex-1 min-w-0 flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
         >
           <Settings className="size-4 shrink-0" />
           <span className="truncate">偏好设置</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setNavLayout('dock')}
+          title="切换到底部 Dock 导航（macOS 风格）"
+          aria-label="切换到底部 Dock 导航"
+          className="size-9 shrink-0 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-muted/60 transition-colors cursor-pointer"
+        >
+          <PanelBottom className="size-4" />
         </button>
       </div>
     </aside>

@@ -25,6 +25,8 @@ import {
   AudioLines,
   SlidersHorizontal,
   CloudUpload,
+  PanelLeft,
+  PanelBottom,
 } from 'lucide-react'
 import { db } from '@/db'
 import { DICT_CACHE_VERSION_KEY } from '@/core/offlineDictionaryInitializer'
@@ -75,6 +77,10 @@ export function SettingsModal() {
     resetShortcuts,
     skinId,
     setSkinId,
+    navLayout,
+    setNavLayout,
+    dockAutoHide,
+    setDockAutoHide,
   } = useWorkspaceStore()
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('audio')
@@ -576,6 +582,96 @@ export function SettingsModal() {
                 <div className="p-5 rounded-xl bg-transparent border border-border text-sm text-muted-foreground leading-relaxed">
                   皮肤会持久化到本地（<code className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono">lingualoop-workspace-storage</code>），
                   下次打开仍然生效。头部工具栏的调色板按钮可作为快捷切换入口。
+                </div>
+
+                {/* 导航栏布局切换 */}
+                <div className="pt-2 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-muted-foreground">导航栏布局</h3>
+                    <span className="text-xs text-muted-foreground">
+                      当前：{navLayout === 'dock' ? '底部 Dock（macOS 风格）' : '左侧经典菜单'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setNavLayout('sidebar')}
+                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                        navLayout === 'sidebar'
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border hover:border-primary/40 hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <span
+                        className={`size-9 rounded-lg flex items-center justify-center shrink-0 ${
+                          navLayout === 'sidebar' ? 'bg-primary text-[#0B0C0E]' : 'bg-white/[0.06] text-muted-foreground'
+                        }`}
+                      >
+                        <PanelLeft className="size-4.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className={`text-sm font-semibold ${navLayout === 'sidebar' ? 'text-primary' : 'text-white'}`}>
+                          左侧经典菜单
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                          常驻左侧导航栏，全部功能文字标签一览无余，适合快速定位。
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setNavLayout('dock')}
+                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                        navLayout === 'dock'
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border hover:border-primary/40 hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <span
+                        className={`size-9 rounded-lg flex items-center justify-center shrink-0 ${
+                          navLayout === 'dock' ? 'bg-primary text-[#0B0C0E]' : 'bg-white/[0.06] text-muted-foreground'
+                        }`}
+                      >
+                        <PanelBottom className="size-4.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className={`text-sm font-semibold ${navLayout === 'dock' ? 'text-primary' : 'text-white'}`}>
+                          底部 Dock（macOS 风格）
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                          高频图标 + 学习工具箱文件夹，带鱼眼放大动效，释放全宽沉浸视野。
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+
+                  {navLayout === 'dock' && (
+                    <div className="flex items-center justify-between gap-4 px-4 py-3 rounded-xl border border-border bg-white/[0.02]">
+                      <div>
+                        <div className="text-sm font-medium text-white">底部 Dock 自动隐藏</div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          开启后平时收起至屏幕底端，鼠标移到底部边缘时自动弹出。
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={dockAutoHide}
+                        onClick={() => setDockAutoHide(!dockAutoHide)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                          dockAutoHide ? 'bg-primary' : 'bg-white/15'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block size-4.5 rounded-full bg-white shadow-sm transition-transform ${
+                            dockAutoHide ? 'translate-x-5.5' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

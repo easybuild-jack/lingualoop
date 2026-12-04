@@ -4,6 +4,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigationStore } from '@/store/useNavigationStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { getCloudSession, isCloudMode, subscribeCloudMode } from '@/core/cloud/config'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
 
@@ -18,6 +19,8 @@ export function PageTransitionWrapper({ children }: { children: React.ReactNode 
   const pathname = usePathname()
   const isLoading = useNavigationStore((s) => s.isLoading)
   const loadingText = useNavigationStore((s) => s.loadingText) || '数据加载中...'
+  const navLayout = useWorkspaceStore((s) => s.navLayout)
+  const dockAutoHide = useWorkspaceStore((s) => s.dockAutoHide)
   const [hydrated, setHydrated] = useState(false)
   const needsLogin = useSyncExternalStore(
     subscribeCloudMode,
@@ -44,7 +47,9 @@ export function PageTransitionWrapper({ children }: { children: React.ReactNode 
               opacity: 0,
               transition: { duration: 0.28, ease: 'easeOut' },
             }}
-            className="fixed top-0 bottom-0 left-0 md:left-56 right-0 z-50 flex items-center justify-center select-none pointer-events-auto"
+            className={`fixed top-0 bottom-0 left-0 ${
+              navLayout === 'dock' ? '' : 'md:left-56'
+            } right-0 z-50 flex items-center justify-center select-none pointer-events-auto`}
             style={{ backgroundColor: 'var(--background)', willChange: 'opacity' }}
           >
             <div className="flex flex-col items-center gap-4">
@@ -64,7 +69,16 @@ export function PageTransitionWrapper({ children }: { children: React.ReactNode 
 
       {/* 真实页面内容：稳态渲染在底层，等遮罩淡出后已完全就绪 */}
       {!blockContent && (
-        <div className="w-full min-h-full shrink-0 flex flex-col relative">
+        <div
+          className={`w-full min-h-full shrink-0 flex flex-col relative ${
+            navLayout === 'dock' &&
+            !dockAutoHide &&
+            !isChromelessRoute(pathname) &&
+            pathname !== '/roots'
+              ? 'pb-24'
+              : ''
+          }`}
+        >
           {children}
         </div>
       )}

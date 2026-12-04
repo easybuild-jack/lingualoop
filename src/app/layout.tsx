@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
 import './globals.css'
 import { AppSidebar } from '@/components/layout/AppSidebar'
+import { AppDock } from '@/components/layout/AppDock'
 import { RouteProgressBar } from '@/components/layout/RouteProgressBar'
 import { PageTransitionWrapper } from '@/components/layout/PageTransitionWrapper'
 import { SkinApplier } from '@/components/layout/SkinApplier'
@@ -87,8 +88,9 @@ export default function RootLayout({
           <RouteProgressBar />
         </Suspense>
 
-        {/* 左侧全局常驻侧边栏 */}
+        {/* 左侧全局常驻侧边栏 & 底部 macOS Dock（二选一可切换） */}
         <AppSidebar />
+        <AppDock />
 
         {/* 右侧主内容区 */}
         <main className="flex-1 h-screen overflow-y-auto overflow-x-hidden flex flex-col relative custom-scrollbar">

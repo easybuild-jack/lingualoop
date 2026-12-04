@@ -230,8 +230,9 @@ export function QuickLookupSpotlight() {
 
   const { elRef: genieRef, shouldRender, isAnimating, phase } = useGenieEffect({
     isOpen,
-    closeDurationMs: 420,
-    openDurationMs: 320,
+    targetSlot: 'lookup',
+    closeDurationMs: 500,
+    openDurationMs: 380,
   })
 
   if (!shouldRender) return null

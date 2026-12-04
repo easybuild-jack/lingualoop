@@ -3,12 +3,21 @@
 import React from 'react'
 import { RootsHeaderToolbar } from '@/components/roots/RootsHeaderToolbar'
 import { RootsStage } from '@/components/roots/RootsStage'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 
 export default function RootsPage() {
+  const navLayout = useWorkspaceStore((s) => s.navLayout)
+  const dockAutoHide = useWorkspaceStore((s) => s.dockAutoHide)
+  const dockSafeBottom = navLayout === 'dock' && !dockAutoHide
+
   return (
     // 整页锁定为一屏高：只有表格体滚动，顶部工具栏 + 表头 + 底部分页始终停在原位
-    // 注意不能写 flex-1：flex-basis 为 0 时 height 会被忽略，h-screen 失效，页面又变回内容高度
-    <div className="shrink-0 h-screen min-h-0 flex flex-col relative overflow-hidden pb-3">
+    // Dock 常驻模式下把底部安全留白放在 h-screen 内部，避免撑高 <main> 产生外层滚动条导致头部被滚走
+    <div
+      className={`shrink-0 h-screen min-h-0 flex flex-col relative overflow-hidden ${
+        dockSafeBottom ? 'pb-24' : 'pb-3'
+      }`}
+    >
       {/* 头部专属精简工具栏（含词根进度、全局搜索、掌握标记、皮肤与Restart） */}
       <RootsHeaderToolbar />
 

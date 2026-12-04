@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
 import { X, PanelBottomClose, Maximize2, MessagesSquare, Settings2, MoveDiagonal2 } from 'lucide-react'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
 import { getScenario } from '@/lib/speaking/scenarios'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useGenieEffect } from '@/components/ai/useGenieEffect'
 import {
   useSpeakingStore,
   EXPANDED_MIN,
@@ -75,12 +75,21 @@ export function SpeakingWindow() {
   const setMode = useSpeakingStore((s) => s.setMode)
   const close = useSpeakingStore((s) => s.close)
   const setSettingsModalOpen = useWorkspaceStore((s) => s.setSettingsModalOpen)
+  const navLayout = useWorkspaceStore((s) => s.navLayout)
 
   const [dragging, setDragging] = useState(false)
   const [resizing, setResizing] = useState(false)
   const movedRef = useRef(false)
 
-  if (isChromelessRoute(pathname)) return null
+  const chromeless = isChromelessRoute(pathname)
+  const { elRef: genieRef, shouldRender, isAnimating } = useGenieEffect({
+    isOpen: isOpen && !chromeless,
+    targetSlot: 'speaking',
+    closeDurationMs: 520,
+    openDurationMs: 400,
+  })
+
+  if (chromeless || !shouldRender) return null
 
   const box =
     mode === 'expanded'
@@ -90,7 +99,8 @@ export function SpeakingWindow() {
         }
       : MINI_SIZE
 
-  const centerLeft = Math.round(SIDEBAR_W + (vp.w - SIDEBAR_W - box.w) / 2)
+  const sidebarW = navLayout === 'dock' ? 0 : SIDEBAR_W
+  const centerLeft = Math.round(sidebarW + (vp.w - sidebarW - box.w) / 2)
   const centerBottom = Math.round((vp.h - box.h) / 2)
   const rawLeft = typeof anchor?.left === 'number' ? anchor.left : centerLeft
   const rawBottom = typeof anchor?.bottom === 'number' ? anchor.bottom : centerBottom
@@ -198,21 +208,26 @@ export function SpeakingWindow() {
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.section
-          role="complementary"
-          aria-label="口语陪练"
-          data-speaking=""
-          initial={{ opacity: 0, y: 16, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 16, scale: 0.97 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          style={{ left, bottom, width: box.w, height: box.h }}
-          className={`group fixed z-50 origin-bottom-left ${
-            dragging || resizing ? '' : 'transition-[width,height] duration-200'
-          }`}
-        >
+    <div
+      ref={genieRef}
+      role="complementary"
+      aria-label="口语陪练"
+      data-speaking=""
+      style={{
+        left,
+        bottom,
+        width: box.w,
+        height: box.h,
+        willChange: 'transform, clip-path, opacity',
+      }}
+      className={`group fixed z-50 ${
+        isAnimating
+          ? 'pointer-events-none'
+          : dragging || resizing
+            ? ''
+            : 'transition-[width,height] duration-200'
+      }`}
+    >
           {mode === 'mini' && <MiniBar onDrag={startDrag} />}
 
           {/* 缩放手柄放在圆角容器外面：容器是 overflow-hidden，16px 圆角会把四角手柄裁掉 */}
@@ -234,7 +249,11 @@ export function SpeakingWindow() {
           )}
 
           {mode === 'expanded' && (
-            <div className="relative size-full flex flex-col rounded-2xl border border-border bg-sidebar shadow-2xl overflow-hidden">
+            <div
+              className={`relative size-full flex flex-col rounded-2xl border border-border bg-sidebar overflow-hidden ${
+                isAnimating ? 'shadow-none' : 'shadow-2xl'
+              }`}
+            >
               <header
                 onPointerDown={startDrag}
                 className="shrink-0 h-[60px] px-4 border-b border-border flex items-center gap-2.5 cursor-move select-none"
@@ -262,9 +281,7 @@ export function SpeakingWindow() {
               </div>
             </div>
           )}
-        </motion.section>
-      )}
-    </AnimatePresence>
+    </div>
   )
 }
 
