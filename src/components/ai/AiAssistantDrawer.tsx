@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   X,
   Trash2,
@@ -21,6 +21,7 @@ import {
 import { useAiAssistantStore, type AiSession } from '@/store/useAiAssistantStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { AiMessageItem } from './AiMessageItem'
+import { useGenieEffect } from './useGenieEffect'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { useVoiceDictationInput } from '@/hooks/useVoiceDictationInput'
 
@@ -394,63 +395,37 @@ export function AiAssistantDrawer() {
     y: 0,
   }
 
+  const { elRef: genieRef, shouldRender, isAnimating } = useGenieEffect({
+    isOpen,
+    onExitComplete: () => setPosition(null),
+  })
+
+  if (!shouldRender) return null
+
   return (
-    <AnimatePresence onExitComplete={() => setPosition(null)}>
-      {isOpen && (
-        <motion.div
-          key="ai-assistant-drawer"
-          initial={
-            isDockedRight
-              ? { x: '100%', opacity: 0.85 }
-              : { opacity: 0, scale: 0.96, y: 12 }
-          }
-          animate={{
-            x: 0,
-            y: 0,
-            scale: 1,
-            opacity: 1,
-            transition: {
-              type: 'spring',
-              stiffness: 380,
-              damping: 36,
-              mass: 0.85,
-            },
-          }}
-          exit={
-            isDockedRight
-              ? {
-                  x: '100%',
-                  opacity: 0.85,
-                  transition: {
-                    duration: 0.26,
-                    ease: [0.32, 0.72, 0, 1],
-                  },
-                }
-              : {
-                  opacity: 0,
-                  scale: 0.95,
-                  y: 10,
-                  transition: {
-                    duration: 0.2,
-                    ease: [0.32, 0.72, 0, 1],
-                  },
-                }
-          }
-          style={{
-            width: `${drawerWidth}px`,
-            height: isDockedRight ? '100vh' : `${drawerHeight}px`,
-            ...(isDockedRight
-              ? { right: 0, top: 0 }
-              : { left: `${currentPos.x}px`, top: `${currentPos.y}px` }),
-            backgroundColor: 'var(--background)',
-            willChange: 'transform, opacity',
-          }}
-          className={`fixed z-[150] flex flex-col text-foreground select-none overflow-hidden transition-[border-radius,box-shadow] duration-200 ${
-            isDockedRight
-              ? 'border-l border-border rounded-l-2xl rounded-r-none shadow-[-20px_0_48px_-12px_rgba(0,0,0,0.36)]'
-              : 'border border-border rounded-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]'
-          }`}
-        >
+    <div
+      ref={genieRef}
+      style={{
+        width: `${drawerWidth}px`,
+        height: isDockedRight ? '100vh' : `${drawerHeight}px`,
+        ...(isDockedRight
+          ? { right: 0, top: 0 }
+          : { left: `${currentPos.x}px`, top: `${currentPos.y}px` }),
+        backgroundColor: 'var(--background)',
+        willChange: 'transform, clip-path, opacity',
+      }}
+      className={`fixed z-[150] flex flex-col text-foreground select-none overflow-hidden ${
+        isDockedRight
+          ? 'border-l border-border rounded-l-2xl rounded-r-none'
+          : 'border border-border rounded-2xl'
+      } ${
+        isAnimating
+          ? 'pointer-events-none shadow-none'
+          : isDockedRight
+            ? 'transition-[border-radius,box-shadow] duration-200 shadow-[-20px_0_48px_-12px_rgba(0,0,0,0.36)]'
+            : 'transition-[border-radius,box-shadow] duration-200 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]'
+      }`}
+    >
           {/* 左边缘手动拖拽宽度手柄 */}
           <div
             onPointerDown={handleLeftResizePointerDown}
@@ -913,9 +888,7 @@ export function AiAssistantDrawer() {
               </button>
             </div>
           )}
-        </motion.div>
-      )}
-    </AnimatePresence>
+        </div>
   )
 }
 

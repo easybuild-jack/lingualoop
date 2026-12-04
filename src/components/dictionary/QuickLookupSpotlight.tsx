@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
+import { useGenieEffect } from '@/components/ai/useGenieEffect'
 import { audioEngine } from '@/core/audioEngine'
 import { toggleStarWord } from '@/db'
 import { isShortcutMatch, DEFAULT_SHORTCUTS, formatShortcutDisplay } from '@/lib/shortcuts'
@@ -227,19 +228,38 @@ export function QuickLookupSpotlight() {
     await syncStarredWordIds()
   }
 
-  if (!isOpen) return null
+  const { elRef: genieRef, shouldRender, isAnimating, phase } = useGenieEffect({
+    isOpen,
+    closeDurationMs: 420,
+    openDurationMs: 320,
+  })
+
+  if (!shouldRender) return null
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="快捷查词与快译"
-      onClick={closeSpotlight}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/75 backdrop-blur-sm animate-fadeIn"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        phase === 'closing' ? 'pointer-events-none' : ''
+      }`}
     >
+      {/* 独立背景遮罩层：避免父级 opacity-0 把卡片本身的漏斗收起动效一起提前淡没 */}
       <div
+        aria-hidden="true"
+        onClick={closeSpotlight}
+        className={`absolute inset-0 bg-background/65 transition-opacity duration-300 ${
+          phase === 'closing' ? 'opacity-0' : 'opacity-100'
+        }`}
+      />
+      <div
+        ref={genieRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-[560px] h-[440px] max-w-[92vw] max-h-[82vh] rounded-xl border border-border bg-sidebar shadow-2xl overflow-hidden flex flex-col"
+        style={{ willChange: 'transform, clip-path, opacity' }}
+        className={`relative z-10 w-[560px] h-[440px] max-w-[92vw] max-h-[82vh] rounded-xl border border-border bg-sidebar overflow-hidden flex flex-col ${
+          isAnimating ? 'pointer-events-none shadow-none' : 'shadow-2xl'
+        }`}
       >
         {/* 顶部搜索输入栏 */}
         <form
