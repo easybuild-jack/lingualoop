@@ -84,8 +84,9 @@ export function SpeakingWindow() {
   const chromeless = isChromelessRoute(pathname)
   const { elRef: genieRef, shouldRender, isAnimating } = useGenieEffect({
     isOpen: isOpen && !chromeless,
-    closeDurationMs: 420,
-    openDurationMs: 320,
+    targetSlot: 'speaking',
+    closeDurationMs: 520,
+    openDurationMs: 400,
   })
 
   if (chromeless || !shouldRender) return null

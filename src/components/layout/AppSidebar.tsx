@@ -4,21 +4,20 @@ import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  BookOpen,
-  AlertCircle,
+  Library,
+  BookMarked,
   Settings,
   GraduationCap,
   PenLine,
   Sprout,
   SpellCheck,
   Languages,
-  Keyboard,
-  BookA,
+  Headphones,
+  BookOpenText,
   Mic,
-  Radio,
-  BookText,
   PanelBottom,
 } from 'lucide-react'
+import { DictionaryIcon, PhoneticLearnIcon } from './NavIcons'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
 
@@ -36,18 +35,18 @@ export function AppSidebar() {
   const setNavLayout = useWorkspaceStore((state) => state.setNavLayout)
 
   const navItems: NavItem[] = [
-    { label: '单词查询', icon: BookA, href: '/dictionary' },
+    { label: '单词查询', icon: DictionaryIcon, href: '/dictionary' },
     { label: '单词学习', icon: GraduationCap, href: '/learn' },
     { label: '单词默写', icon: PenLine, href: '/dictation' },
-    { label: '音标学习', icon: Mic, href: '/phonetics/learn' },
-    { label: '音标练习', icon: Keyboard, href: '/phonetics' },
-    { label: '词库管理', icon: BookOpen, href: '/books' },
-    { label: '生错词本', icon: AlertCircle, href: '/errors' },
+    { label: '音标学习', icon: PhoneticLearnIcon, href: '/phonetics/learn' },
+    { label: '音标练习', icon: Mic, href: '/phonetics' },
+    { label: '词库管理', icon: Library, href: '/books' },
+    { label: '生错词本', icon: BookMarked, href: '/errors' },
     { label: '词根词缀', icon: Sprout, href: '/roots' },
     { label: '基础语法', icon: SpellCheck, href: '/grammar' },
-    { label: '听力广场', icon: Radio, href: '/radio' },
+    { label: '听力广场', icon: Headphones, href: '/radio' },
     { label: '句子翻译', icon: Languages, href: '/translate' },
-    { label: '文章阅读', icon: BookText, href: '/reading' },
+    { label: '文章阅读', icon: BookOpenText, href: '/reading' },
   ]
 
   // 登录页等独立页面或已切换到底部 Dock 模式时不展示左侧栏
