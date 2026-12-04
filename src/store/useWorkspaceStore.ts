@@ -21,6 +21,26 @@ import { validatePhonetic, validateMeaning } from '@/lib/dictationValidator'
 export type PracticeCursorKey = 'learn' | 'dictation' | 'phonetic' | 'error'
 
 /** 设置弹窗的 Tab 标识，SettingsModal 与外部入口共用 */
+export type NavLayout = 'sidebar' | 'dock'
+
+export const DEFAULT_DOCK_PINNED_IDS = [
+  'learn',
+  'dictation',
+  'phonetics',
+  'reading',
+  'radio',
+  'translate',
+  'dictionary',
+] as const
+
+export const DEFAULT_DOCK_FOLDER_IDS = [
+  'books',
+  'errors',
+  'roots',
+  'grammar',
+  'phonetics-learn',
+] as const
+
 export type SettingsTabId =
   | 'audio'
   | 'voice'
@@ -347,6 +367,18 @@ interface WorkspaceState {
   skinId: string
   setSkinId: (skinId: string) => void
 
+  // 导航布局模式：左侧常驻菜单 / 底部 macOS Dock
+  navLayout: NavLayout
+  dockAutoHide: boolean
+  /** 底部 Dock 常驻展示的学习模块 ID 顺序 */
+  dockPinnedIds: string[]
+  /** 底部 Dock「学习工具箱」内收纳的学习模块 ID 顺序 */
+  dockFolderIds: string[]
+  setNavLayout: (layout: NavLayout) => void
+  setDockAutoHide: (autoHide: boolean) => void
+  setDockLayout: (pinnedIds: string[], folderIds: string[]) => void
+  resetDockLayout: () => void
+
   // 方法定义
   setBookId: (bookId: string) => Promise<void>
   deleteCustomBook: (bookId: string) => Promise<boolean>
@@ -527,6 +559,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       isSettingsModalOpen: false,
       settingsInitialTab: null,
       skinId: 'slate-mint',
+      navLayout: 'sidebar',
+      dockAutoHide: false,
+      dockPinnedIds: [...DEFAULT_DOCK_PINNED_IDS],
+      dockFolderIds: [...DEFAULT_DOCK_FOLDER_IDS],
       isErrorPracticeActive: false,
       conqueredErrorWordIds: [],
       starredWordIds: [],
@@ -1416,6 +1452,15 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       setSettingsModalOpen: (open: boolean, tab?: SettingsTabId) =>
         set({ isSettingsModalOpen: open, settingsInitialTab: tab ?? null }),
       setSkinId: (skinId: string) => set({ skinId }),
+      setNavLayout: (navLayout: NavLayout) => set({ navLayout }),
+      setDockAutoHide: (dockAutoHide: boolean) => set({ dockAutoHide }),
+      setDockLayout: (dockPinnedIds: string[], dockFolderIds: string[]) =>
+        set({ dockPinnedIds, dockFolderIds }),
+      resetDockLayout: () =>
+        set({
+          dockPinnedIds: [...DEFAULT_DOCK_PINNED_IDS],
+          dockFolderIds: [...DEFAULT_DOCK_FOLDER_IDS],
+        }),
       setKeySoundPack: (pack: string) => set({ keySoundPack: pack }),
       setKeySoundVolume: (vol: number) => set({ keySoundVolume: vol }),
       toggleKeySound: (enabled?: boolean) => set((s) => ({ isKeySoundEnabled: enabled !== undefined ? enabled : !s.isKeySoundEnabled })),
@@ -2025,6 +2070,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       },
       partialize: (state) => ({
         skinId: state.skinId,
+        navLayout: state.navLayout,
+        dockAutoHide: state.dockAutoHide,
+        dockPinnedIds: state.dockPinnedIds,
+        dockFolderIds: state.dockFolderIds,
         currentBookId: state.currentBookId,
         currentUnitIndex: state.currentUnitIndex,
         bookModeProgress: state.bookModeProgress,

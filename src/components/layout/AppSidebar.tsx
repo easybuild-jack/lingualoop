@@ -17,10 +17,9 @@ import {
   Mic,
   Radio,
   BookText,
-  MessagesSquare,
+  PanelBottom,
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useSpeakingStore } from '@/store/useSpeakingStore'
 import { isChromelessRoute } from '@/lib/chromelessRoutes'
 
 interface NavItem {
@@ -33,8 +32,8 @@ interface NavItem {
 export function AppSidebar() {
   const pathname = usePathname()
   const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen)
-  const speakingOpen = useSpeakingStore((state) => state.isOpen)
-  const toggleSpeaking = useSpeakingStore((state) => state.toggle)
+  const navLayout = useWorkspaceStore((state) => state.navLayout)
+  const setNavLayout = useWorkspaceStore((state) => state.setNavLayout)
 
   const navItems: NavItem[] = [
     { label: '单词查询', icon: BookA, href: '/dictionary' },
@@ -51,8 +50,8 @@ export function AppSidebar() {
     { label: '文章阅读', icon: BookText, href: '/reading' },
   ]
 
-  // 登录页等独立页面不展示侧边栏
-  if (isChromelessRoute(pathname)) return null
+  // 登录页等独立页面或已切换到底部 Dock 模式时不展示左侧栏
+  if (navLayout === 'dock' || isChromelessRoute(pathname)) return null
 
   return (
     <aside
@@ -125,28 +124,24 @@ export function AppSidebar() {
             </Link>
           )
         })}
-        <button
-          type="button"
-          onClick={toggleSpeaking}
-          className={`relative w-full flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm transition-colors cursor-pointer ${
-            speakingOpen
-              ? 'bg-muted text-foreground font-medium'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-          }`}
-        >
-          <MessagesSquare className={`size-4 shrink-0 ${speakingOpen ? 'text-primary' : ''}`} />
-          <span className="truncate">口语陪练</span>
-          {speakingOpen && <span className="ml-auto size-1.5 rounded-full bg-primary" />}
-        </button>
       </nav>
 
-      <div className="shrink-0 pt-3 mt-2 border-t border-border">
+      <div className="shrink-0 pt-3 mt-2 border-t border-border flex items-center gap-1">
         <button
           onClick={() => setSettingsModalOpen(true)}
-          className="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          className="flex-1 min-w-0 flex items-center gap-2.5 h-9 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
         >
           <Settings className="size-4 shrink-0" />
           <span className="truncate">偏好设置</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setNavLayout('dock')}
+          title="切换到底部 Dock 导航（macOS 风格）"
+          aria-label="切换到底部 Dock 导航"
+          className="size-9 shrink-0 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-muted/60 transition-colors cursor-pointer"
+        >
+          <PanelBottom className="size-4" />
         </button>
       </div>
     </aside>
