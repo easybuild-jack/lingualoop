@@ -26,10 +26,12 @@ export function UnitCompleteCard() {
     unitSize,
     currentUnitMeta,
     isErrorPracticeActive,
+    rootDictationMeta,
     currentLoadedWords,
     startErrorPractice,
     restartUnit,
     exitErrorPractice,
+    exitRootDictation,
     setUnitIndex,
   } = useWorkspaceStore()
 
@@ -57,6 +59,9 @@ export function UnitCompleteCard() {
 
   // 按当前模式组装按钮引用数组，供键盘左右切换时定位
   const buttonRefs = React.useMemo(() => {
+    if (rootDictationMeta) {
+      return [restartButtonRef, nextButtonRef]
+    }
     if (isErrorPracticeActive) {
       const refs: React.RefObject<HTMLButtonElement | null>[] = [exitToErrorsButtonRef]
       if (mode === 'learn') refs.push(dictationButtonRef)
@@ -67,7 +72,7 @@ export function UnitCompleteCard() {
     if (mode === 'learn') refs.push(dictationButtonRef)
     refs.push(nextButtonRef)
     return refs
-  }, [isErrorPracticeActive, mode])
+  }, [rootDictationMeta, isErrorPracticeActive, mode])
 
   // 单元完成后自动聚焦主按钮（下一单元 / 继续常规章节默写）
   React.useEffect(() => {
@@ -128,7 +133,16 @@ export function UnitCompleteCard() {
     >
       <CheckCircle2 className="size-10 text-primary mx-auto" strokeWidth={1.5} />
 
-      {isErrorPracticeActive ? (
+      {rootDictationMeta ? (
+        <div className="space-y-3">
+          <h2 className="text-3xl font-medium text-white tracking-tight">
+            完成「{rootDictationMeta.form}」派生词默写
+          </h2>
+          <p className="text-sm text-[#9CA3AF] leading-relaxed">
+            本组 {currentLoadedWords.length} 个派生词已全部默写完成；默写出错的词已自动加入生词本，本次专项练习未计入常规默写记录。
+          </p>
+        </div>
+      ) : isErrorPracticeActive ? (
         <div className="space-y-3">
           <h2 className="text-3xl font-medium text-white tracking-tight">
             {mode === 'learn' ? '生错词练习完成' : '生错词攻坚完成'}
@@ -155,7 +169,30 @@ export function UnitCompleteCard() {
       )}
 
       <div className="flex items-center justify-center gap-3 pt-2">
-        {isErrorPracticeActive ? (
+        {rootDictationMeta ? (
+          <>
+            <button
+              ref={restartButtonRef}
+              onClick={restartUnit}
+              className={secondaryButtonClass}
+            >
+              <RotateCcw className="size-4" />
+              <span>再默一遍</span>
+            </button>
+            <button
+              ref={nextButtonRef}
+              onClick={async () => {
+                startRouteProgressBar()
+                await exitRootDictation()
+                router.push('/roots')
+              }}
+              className={primaryButtonClass}
+            >
+              <span>返回词根词缀</span>
+              <ArrowRight className="size-4" />
+            </button>
+          </>
+        ) : isErrorPracticeActive ? (
           <>
             <button
               ref={exitToErrorsButtonRef}
