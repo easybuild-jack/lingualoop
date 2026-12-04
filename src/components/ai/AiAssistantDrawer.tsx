@@ -397,6 +397,9 @@ export function AiAssistantDrawer() {
 
   const { elRef: genieRef, shouldRender, isAnimating } = useGenieEffect({
     isOpen,
+    targetSlot: 'ai',
+    closeDurationMs: 520,
+    openDurationMs: 400,
     onExitComplete: () => setPosition(null),
   })
 

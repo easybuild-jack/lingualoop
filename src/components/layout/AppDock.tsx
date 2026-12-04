@@ -3,23 +3,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  AlertCircle,
-  BookA,
-  BookOpen,
-  BookText,
+  BookMarked,
+  BookOpenText,
   GraduationCap,
-  Keyboard,
+  Headphones,
   Languages,
   LayoutGrid,
+  Library,
   Mic,
   PanelLeft,
   PenLine,
-  Radio,
   RotateCcw,
   Settings,
   SpellCheck,
   Sprout,
 } from 'lucide-react'
+import { DictionaryIcon, PhoneticLearnIcon } from './NavIcons'
 import {
   DEFAULT_DOCK_FOLDER_IDS,
   DEFAULT_DOCK_PINNED_IDS,
@@ -37,16 +36,16 @@ interface DockModuleItem {
 const ALL_MODULES: DockModuleItem[] = [
   { id: 'learn', label: '单词学习', href: '/learn', icon: GraduationCap },
   { id: 'dictation', label: '单词默写', href: '/dictation', icon: PenLine },
-  { id: 'phonetics', label: '音标练习', href: '/phonetics', icon: Keyboard },
-  { id: 'reading', label: '文章阅读', href: '/reading', icon: BookText },
-  { id: 'radio', label: '听力广场', href: '/radio', icon: Radio },
+  { id: 'phonetics', label: '音标练习', href: '/phonetics', icon: Mic },
+  { id: 'reading', label: '文章阅读', href: '/reading', icon: BookOpenText },
+  { id: 'radio', label: '听力广场', href: '/radio', icon: Headphones },
   { id: 'translate', label: '句子翻译', href: '/translate', icon: Languages },
-  { id: 'dictionary', label: '单词查询', href: '/dictionary', icon: BookA },
-  { id: 'books', label: '词库管理', href: '/books', icon: BookOpen },
-  { id: 'errors', label: '生错词本', href: '/errors', icon: AlertCircle },
+  { id: 'dictionary', label: '单词查询', href: '/dictionary', icon: DictionaryIcon },
+  { id: 'books', label: '词库管理', href: '/books', icon: Library },
+  { id: 'errors', label: '生错词本', href: '/errors', icon: BookMarked },
   { id: 'roots', label: '词根词缀', href: '/roots', icon: Sprout },
   { id: 'grammar', label: '基础语法', href: '/grammar', icon: SpellCheck },
-  { id: 'phonetics-learn', label: '音标学习', href: '/phonetics/learn', icon: Mic },
+  { id: 'phonetics-learn', label: '音标学习', href: '/phonetics/learn', icon: PhoneticLearnIcon },
 ]
 
 const MODULE_MAP = new Map<string, DockModuleItem>(ALL_MODULES.map((m) => [m.id, m]))
