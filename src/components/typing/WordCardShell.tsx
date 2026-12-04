@@ -4,6 +4,7 @@ import React from 'react'
 import { Volume2 } from 'lucide-react'
 import type { WordItem } from '@/types'
 import { audioEngine } from '@/core/audioEngine'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 
 interface WordCardShellProps {
   word: WordItem
@@ -27,6 +28,10 @@ export function WordCardShell({
   className,
   children,
 }: WordCardShellProps) {
+  const loopCountSetting = useWorkspaceStore((s) => s.loopCountSetting)
+  const totalLoops = Math.max(loopCountSetting, remainingLoops)
+  const completedLoops = Math.max(0, totalLoops - remainingLoops)
+
   const speak = (e: React.MouseEvent) => {
     e.stopPropagation()
     audioEngine.playPronunciation(word.name, phoneticPreference)
@@ -38,13 +43,35 @@ export function WordCardShell({
         className || 'pt-5 pb-6 px-7 xl:pt-6 xl:pb-7 xl:px-10 2xl:pt-8 2xl:pb-8 2xl:px-12'
       }`}
     >
-      {/* 顶部左侧区域：练习进度、词库来源徽标或循环剩余次数角标；高度与右上角操作按钮对齐 */}
+      {/* 顶部左侧区域：练习进度、模式切换与循环进度横条；高度与右上角操作按钮对齐 */}
       <div className="absolute top-2 left-0 xl:top-3 h-8 flex items-center gap-3 z-20 text-[14px] text-muted-foreground">
         {headerLeft}
-        {remainingLoops > 1 && (
-          <span className="tabular-nums">
-            还需再打 <span className="text-primary font-medium">{remainingLoops}</span> 遍
-          </span>
+        {totalLoops > 1 && (
+          <div
+            className="flex items-center gap-1.5"
+            title={
+              remainingLoops === 0
+                ? `已完成 ${totalLoops} / ${totalLoops} 遍`
+                : `已完成 ${completedLoops} / ${totalLoops} 遍，还需再打 ${remainingLoops} 遍`
+            }
+            aria-label={`循环进度：已完成 ${completedLoops} / ${totalLoops} 遍`}
+          >
+            {Array.from({ length: totalLoops }, (_, i) => {
+              const lit = i < completedLoops
+              return (
+                <span
+                  key={i}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    totalLoops >= 5 ? 'w-4' : 'w-6'
+                  } ${
+                    lit
+                      ? 'bg-primary shadow-[0_0_8px_rgb(var(--primary-rgb)/0.55)]'
+                      : 'bg-foreground/15'
+                  }`}
+                />
+              )
+            })}
+          </div>
         )}
       </div>
 

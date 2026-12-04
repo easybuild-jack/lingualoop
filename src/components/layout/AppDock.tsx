@@ -274,7 +274,11 @@ export function AppDock() {
         sessionStorage.removeItem('lingualoop_auto_start_learn')
       }
     } else if (href === '/dictation') {
-      useWorkspaceStore.getState().setShouldAutoStartDictation(false)
+      const ws = useWorkspaceStore.getState()
+      ws.setShouldAutoStartDictation(false)
+      if (ws.rootDictationMeta) {
+        void ws.exitRootDictation()
+      }
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('lingualoop_auto_start_dictation')
       }

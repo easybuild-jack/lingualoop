@@ -10,7 +10,9 @@ export default function DictationPage() {
     const s = useWorkspaceStore.getState()
     const isHydrated = s._hasHydrated || useWorkspaceStore.persist?.hasHydrated?.()
     if (!isHydrated) return false
-    if (s.isErrorPracticeActive) return s.currentLoadedWords.length > 0 && !s.isUnitLoading
+    if (s.isErrorPracticeActive || s.rootDictationMeta) {
+      return s.currentLoadedWords.length > 0 && !s.isUnitLoading
+    }
     return (
       s.mode === 'dictation' &&
       s.currentLoadedWords.length > 0 &&
@@ -62,7 +64,8 @@ export default function DictationPage() {
         if (cancelled) return
 
         const s = useWorkspaceStore.getState()
-        const isTargetUnitReady = s.isErrorPracticeActive
+        const isSpecialPractice = s.isErrorPracticeActive || Boolean(s.rootDictationMeta)
+        const isTargetUnitReady = isSpecialPractice
           ? s.currentLoadedWords.length > 0 && !s.isUnitLoading
           : s.mode === 'dictation' &&
             s.currentLoadedWords.length > 0 &&
@@ -74,7 +77,8 @@ export default function DictationPage() {
           setIsReady(false)
           const loadSequence = await loadCurrentUnitWords()
           if (cancelled) return
-          if (loadSequence === null && !useWorkspaceStore.getState().isErrorPracticeActive) return
+          const latest = useWorkspaceStore.getState()
+          if (loadSequence === null && !latest.isErrorPracticeActive && !latest.rootDictationMeta) return
         }
 
         // 仅在直达场景（isAutoStartedRef.current = true）在就绪后立即发音；

@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { RotateCcw, Flame, X, ChevronDown } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { RotateCcw, Flame, X, ChevronDown, Sprout } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { startRouteProgressBar } from '@/components/layout/RouteProgressBar'
 import { SkinPicker } from '@/components/layout/SkinPicker'
 import { Select, type SelectOption } from '@/components/ui/Select'
 import { Tooltip } from '@/components/ui/Tooltip'
@@ -21,6 +23,7 @@ const LOOP_OPTIONS: SelectOption<1 | 2 | 3 | 5>[] = [
 ]
 
 export function HeaderToolbar() {
+  const router = useRouter()
   const {
     currentBook,
     currentUnitIndex,
@@ -28,8 +31,10 @@ export function HeaderToolbar() {
     activeWordIndex,
     isErrorPracticeActive,
     conqueredErrorWordIds,
+    rootDictationMeta,
     currentLoadedWords,
     exitErrorPractice,
+    exitRootDictation,
     loopCountSetting,
     setLoopCountSetting,
     mode,
@@ -69,7 +74,35 @@ export function HeaderToolbar() {
     >
       <div className="h-14 xl:h-15 flex items-center gap-4 xl:gap-5 text-sm w-[800px] xl:w-[940px] 2xl:w-[1060px] max-w-[94vw] justify-between">
         <div className="flex items-center flex-1 min-w-0">
-          {isErrorPracticeActive ? (
+          {rootDictationMeta ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <Sprout className="size-4 text-primary shrink-0" />
+              <span className="text-primary font-medium shrink-0">
+                {rootDictationMeta.tabLabel}默写
+              </span>
+              <span className="text-muted-foreground/50 shrink-0">/</span>
+              <span className="text-foreground font-mono font-medium truncate">
+                {rootDictationMeta.form}
+              </span>
+              <span className="text-muted-foreground tabular-nums shrink-0 text-xs">
+                第 {activeWordIndex + 1} / {currentLoadedWords.length} 词
+              </span>
+              <Tooltip content="退出词根默写，返回词根词缀页" side="bottom">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    startRouteProgressBar()
+                    await exitRootDictation()
+                    router.push('/roots')
+                  }}
+                  className="ml-1 size-6 inline-flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                  aria-label="退出词根默写"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </Tooltip>
+            </div>
+          ) : isErrorPracticeActive ? (
             <div className="flex items-center gap-2 min-w-0">
               <Flame className="size-4 text-destructive shrink-0" />
               <span className="text-destructive font-medium shrink-0">
