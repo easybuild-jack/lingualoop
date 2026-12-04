@@ -92,15 +92,15 @@ const SQUIRCLE_STYLE: React.CSSProperties = {
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.26), 0 2px 8px -2px rgba(0,0,0,0.14)',
 }
 
-/** 统色调磨砂玻璃图标样式：基于皮肤语义色自适应全部 6 套深/浅皮肤 */
+/** 统色调磨砂玻璃图标样式：无外框底托时独立浮在页面上方，确保深/浅 6 套皮肤下都清晰通透 */
 function dockTileClass(active: boolean, emphasized = false): string {
   if (active) {
-    return 'bg-primary/18 border border-primary/45 text-primary shadow-[0_4px_14px_-4px_rgb(var(--primary-rgb)/0.36)]'
+    return 'bg-sidebar/95 border border-primary/50 text-primary shadow-[0_6px_18px_-4px_rgb(var(--primary-rgb)/0.4)]'
   }
   if (emphasized) {
-    return 'bg-primary/12 border border-primary/30 text-primary group-hover/dock:bg-primary/18 group-hover/dock:border-primary/45'
+    return 'bg-sidebar/95 border border-primary/35 text-primary group-hover/dock:border-primary/55'
   }
-  return 'bg-card border border-border text-muted-foreground group-hover/dock:text-primary group-hover/dock:bg-primary/12 group-hover/dock:border-primary/40'
+  return 'bg-sidebar/90 border border-border text-muted-foreground group-hover/dock:text-primary group-hover/dock:border-primary/45'
 }
 
 export function AppDock() {
@@ -326,7 +326,7 @@ export function AppDock() {
           height: `${BASE_SIZE}px`,
           ...SQUIRCLE_STYLE,
         }}
-        className={`flex items-center justify-center shrink-0 transition-[width,height,transform,background-color,border-color,color,box-shadow] duration-150 ease-out will-change-[width,height,transform] ${dockTileClass(
+        className={`flex items-center justify-center shrink-0 backdrop-blur-md transition-[width,height,transform,background-color,border-color,color,box-shadow] duration-150 ease-out will-change-[width,height,transform] ${dockTileClass(
           opts.active,
           opts.emphasized
         )} ${opts.ringHighlight ? 'ring-2 ring-primary ring-offset-2 ring-offset-sidebar scale-110' : ''}`}
@@ -372,7 +372,7 @@ export function AppDock() {
           onMouseLeave={scheduleHideDock}
           role="navigation"
           aria-label="底部主导航"
-          className="pointer-events-auto relative flex items-end gap-1.5 px-3 py-2 rounded-2xl border border-border bg-sidebar/90 backdrop-blur-xl shadow-[0_12px_32px_-10px_rgba(0,0,0,0.24)] max-w-[96vw]"
+          className="pointer-events-auto relative flex items-end gap-2 px-2 py-1 bg-transparent max-w-[96vw]"
         >
           {/* 固定左锚点：首页 */}
           <div className="relative flex flex-col items-center">
@@ -482,7 +482,7 @@ export function AppDock() {
                         height: `${BASE_SIZE}px`,
                         ...SQUIRCLE_STYLE,
                       }}
-                      className={`flex items-center justify-center shrink-0 transition-[width,height,transform,background-color,border-color,color,box-shadow] duration-150 ease-out will-change-[width,height,transform] ${dockTileClass(
+                      className={`flex items-center justify-center shrink-0 backdrop-blur-md transition-[width,height,transform,background-color,border-color,color,box-shadow] duration-150 ease-out will-change-[width,height,transform] ${dockTileClass(
                         isActive
                       )}`}
                     >
