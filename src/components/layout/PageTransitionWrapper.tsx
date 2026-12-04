@@ -71,7 +71,12 @@ export function PageTransitionWrapper({ children }: { children: React.ReactNode 
       {!blockContent && (
         <div
           className={`w-full min-h-full shrink-0 flex flex-col relative ${
-            navLayout === 'dock' && !dockAutoHide && !isChromelessRoute(pathname) ? 'pb-24' : ''
+            navLayout === 'dock' &&
+            !dockAutoHide &&
+            !isChromelessRoute(pathname) &&
+            pathname !== '/roots'
+              ? 'pb-24'
+              : ''
           }`}
         >
           {children}
