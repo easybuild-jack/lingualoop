@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { DictUnit, DictationCueMode, PracticeMode, WordItem, VocabularyBook, ShortcutConfig } from '@/types'
+import type { DictUnit, DictationCueMode, PracticeMode, WordItem, VocabularyBook, ShortcutConfig, RootItem } from '@/types'
 import { isAutoAudioMuted, isMeaningStepActive } from '@/lib/dictationCue'
 import { BUILTIN_BOOKS, INITIAL_SAMPLE_WORDS } from '@/resources/books'
 import { BUILTIN_ROOTS, ROOT_DATA_MAP, type RootTabType } from '@/resources/roots'
@@ -21,6 +21,13 @@ import { validatePhonetic, validateMeaning } from '@/lib/dictationValidator'
 export type PracticeCursorKey = 'learn' | 'dictation' | 'phonetic' | 'error'
 
 /** 设置弹窗的 Tab 标识，SettingsModal 与外部入口共用 */
+export interface RootDictationMeta {
+  rootId: string
+  form: string
+  meaning: string
+  tabLabel: string
+}
+
 export type NavLayout = 'sidebar' | 'dock'
 
 export const DEFAULT_DOCK_PINNED_IDS = [
@@ -191,8 +198,8 @@ async function resolveUnitResumeState(params: {
  */
 async function persistCompletedWord(get: () => WorkspaceState, wordId: string, wordIndex: number) {
   const state = get()
-  const { isErrorPracticeActive, currentBookId, currentUnitMeta, mode, currentLoadedWords } = state
-  if (isErrorPracticeActive || !currentUnitMeta) return null
+  const { isErrorPracticeActive, rootDictationMeta, currentBookId, currentUnitMeta, mode, currentLoadedWords } = state
+  if (isErrorPracticeActive || rootDictationMeta || !currentUnitMeta) return null
 
   const deferForRetry =
     mode === 'dictation' &&
@@ -212,8 +219,8 @@ async function persistCompletedWord(get: () => WorkspaceState, wordId: string, w
 }
 
 function persistRetryWord(get: () => WorkspaceState, wordId: string, wordIndex: number) {
-  const { isErrorPracticeActive, currentBookId, currentUnitMeta, mode } = get()
-  if (isErrorPracticeActive || !currentUnitMeta || mode !== 'dictation') return
+  const { isErrorPracticeActive, rootDictationMeta, currentBookId, currentUnitMeta, mode } = get()
+  if (isErrorPracticeActive || rootDictationMeta || !currentUnitMeta || mode !== 'dictation') return
   void markUnitWordForRetry({
     bookId: currentBookId,
     unitId: currentUnitMeta.id,
@@ -355,7 +362,9 @@ interface WorkspaceState {
   // 错词攻坚专项模式
   isErrorPracticeActive: boolean
   conqueredErrorWordIds: string[]
-  // 攻坚强制 3 连对，退出后要还原用户自己的循环次数
+  // 词根派生词专项默写模式（不记默写进度，错词自动加入生词本）
+  rootDictationMeta: RootDictationMeta | null
+  // 攻坚或词根默写强制 3 遍，退出后要还原用户自己的循环次数
   loopCountBeforeErrorPractice: 1 | 2 | 3 | 5 | null
 
   // 弹窗状态
@@ -388,6 +397,8 @@ interface WorkspaceState {
   startErrorPractice: (words: WordItem[], startIndex?: number) => void
   startErrorLearnPractice: (words: WordItem[], startIndex?: number) => void
   exitErrorPractice: () => Promise<void>
+  startRootDictation: (root: RootItem, tabLabel: string) => boolean
+  exitRootDictation: () => Promise<void>
   enterMode: (mode: PracticeMode) => Promise<void>
   setLoopCountSetting: (count: 1 | 2 | 3 | 5) => void
   setDictationCueMode: (cueMode: DictationCueMode) => void
@@ -464,7 +475,12 @@ interface WorkspaceState {
 
 function practiceContextKey(state: WorkspaceState): string {
   const unitKey = state.currentUnitMeta?.id ?? String(state.currentUnitIndex)
-  return `${state.currentBookId}|${unitKey}|${state.mode}|${state.isErrorPracticeActive ? 'error' : 'regular'}`
+  const scope = state.rootDictationMeta
+    ? `root:${state.rootDictationMeta.rootId}`
+    : state.isErrorPracticeActive
+      ? 'error'
+      : 'regular'
+  return `${state.currentBookId}|${unitKey}|${state.mode}|${scope}`
 }
 
 /** 错词攻坚借用默写页的全部逻辑，但进度单独存档，退出后默写页回到原来的位置 */
@@ -565,6 +581,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       dockFolderIds: [...DEFAULT_DOCK_FOLDER_IDS],
       isErrorPracticeActive: false,
       conqueredErrorWordIds: [],
+      rootDictationMeta: null,
       starredWordIds: [],
       loopCountBeforeErrorPractice: null,
 
@@ -593,9 +610,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       loadCurrentUnitWords: async () => {
         audioEngine.cancelPendingPlayback()
         get().syncStarredWordIds()
-        const { isErrorPracticeActive, currentBookId, currentBook, currentUnitIndex, unitSize, loopCountSetting, mode } = get()
-        // 错词攻坚模式下不被常规章节覆盖
-        if (isErrorPracticeActive) return null
+        const { isErrorPracticeActive, rootDictationMeta, currentBookId, currentBook, currentUnitIndex, unitSize, loopCountSetting, mode } = get()
+        // 错词攻坚或词根派生词默写模式下不被常规章节覆盖
+        if (isErrorPracticeActive || rootDictationMeta) return null
         const loadSequence = ++latestUnitLoadSequence
 
         if (currentBook?.isCustom && currentBook.words?.length) {
@@ -754,6 +771,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             error: { ...EMPTY_CURSOR, activeWordIndex: entryIndex, hasLiveState: true },
           },
           isErrorPracticeActive: true,
+          rootDictationMeta: null,
           mode: 'dictation',
           loopCounts,
           loopCountSetting: 3,
@@ -798,6 +816,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             error: { ...EMPTY_CURSOR, activeWordIndex: entryIndex, hasLiveState: true },
           },
           isErrorPracticeActive: true,
+          rootDictationMeta: null,
           mode: 'learn',
           loopCounts,
           loopCountSetting: learnLoop,
@@ -825,6 +844,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
         set({
           isErrorPracticeActive: false,
+          rootDictationMeta: null,
           conqueredErrorWordIds: [],
           cursors: { ...get().cursors, error: { ...EMPTY_CURSOR } },
           currentInput: '',
@@ -844,6 +864,120 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         ) return
 
         // 语义/固定单元以 IndexedDB 断点为准；没有单元元数据的旧词库才退回内存游标。
+        if (!get().currentUnitMeta) {
+          const total = get().currentLoadedWords.length
+          set({
+            activeWordIndex: Math.min(Math.max(0, restored.activeWordIndex), Math.max(0, total - 1)),
+            isUnitFinished: restored.isUnitFinished,
+          })
+        }
+      },
+
+      startRootDictation: (root: RootItem, tabLabel: string) => {
+        const parsePos = (raw: string): { pos: WordItem['posList'][number]['pos']; means: string[] } => {
+          const m = raw.trim().match(/^(n\.|v\.|adj\.|adv\.|prep\.|conj\.)\s*(.*)$/i)
+          if (m) {
+            const pos = m[1].toLowerCase() as WordItem['posList'][number]['pos']
+            const rest = m[2].trim() || raw.trim()
+            return { pos, means: [rest] }
+          }
+          return { pos: 'other', means: [raw.trim()] }
+        }
+
+        const words: WordItem[] = []
+        for (const w of root.words) {
+          const cleanName = w.name.trim()
+          if (!cleanName) continue
+          const phonetic = w.phonetic?.trim()
+          words.push({
+            id: `root:${root.id}:${cleanName.toLowerCase()}`,
+            name: cleanName,
+            syllables: [],
+            phoneticUs: phonetic || undefined,
+            phoneticUk: phonetic || undefined,
+            posList: [parsePos(w.meaning)],
+            etymology: {
+              root: { form: root.form, meaning: root.meaning },
+              derivation: w.breakdown,
+            },
+            examples: w.example ? [{ en: w.example.en, cn: w.example.cn }] : undefined,
+          })
+        }
+
+        if (!words.length) return false
+
+        latestUnitLoadSequence += 1
+        latestPracticeActionSequence += 1
+
+        const wasSpecial = get().isErrorPracticeActive || Boolean(get().rootDictationMeta)
+        const loopCounts = wasSpecial
+          ? get().loopCounts
+          : withLoopCount(get().loopCounts, get().mode, get().loopCountSetting)
+
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('lingualoop_auto_start_dictation', 'true')
+        }
+
+        void get().syncStarredWordIds()
+
+        set({
+          shouldAutoStartDictation: true,
+          cursors: wasSpecial ? get().cursors : saveActiveCursor(get),
+          isErrorPracticeActive: false,
+          conqueredErrorWordIds: [],
+          rootDictationMeta: {
+            rootId: root.id,
+            form: root.form,
+            meaning: root.meaning,
+            tabLabel,
+          },
+          mode: 'dictation',
+          loopCounts,
+          loopCountSetting: 3,
+          loopCountBeforeErrorPractice: wasSpecial
+            ? get().loopCountBeforeErrorPractice
+            : loopCounts.dictation,
+          currentLoadedWords: words,
+          activeWordIndex: 0,
+          currentInput: '',
+          hasTypo: false,
+          isUnitFinished: false,
+          isUnitLoading: false,
+          retryWordQueue: [],
+          isUnitRetrying: false,
+          currentWordRemainingLoops: 3,
+          isCurrentWordSplit: false,
+          ...DICTATION_STEP_RESET,
+        })
+
+        return true
+      },
+
+      exitRootDictation: async () => {
+        if (!get().rootDictationMeta) return
+        latestPracticeActionSequence += 1
+        const actionSequence = latestPracticeActionSequence
+        const restored = get().cursors.dictation
+
+        set({
+          rootDictationMeta: null,
+          currentInput: '',
+          hasTypo: false,
+          isUnitFinished: false,
+          retryWordQueue: [],
+          isUnitRetrying: false,
+          loadedUnitKey: null,
+          ...restoreLoopCount(get),
+          ...DICTATION_STEP_RESET,
+        })
+
+        const loadSequence = await get().loadCurrentUnitWords()
+        if (
+          loadSequence === null ||
+          loadSequence !== latestUnitLoadSequence ||
+          actionSequence !== latestPracticeActionSequence
+        ) return
+
         if (!get().currentUnitMeta) {
           const total = get().currentLoadedWords.length
           set({
@@ -902,8 +1036,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           hasTypo: false,
           isUnitFinished: false,
           isCurrentWordSplit: false,
-          // 换书直接中断攻坚，循环次数一并还原
+          // 换书直接中断攻坚或词根默写，循环次数一并还原
           isErrorPracticeActive: false,
+          rootDictationMeta: null,
           retryWordQueue: [],
           isUnitRetrying: false,
           ...restoreLoopCount(get),
@@ -1081,6 +1216,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             isUnitFinished: false,
             isCurrentWordSplit: false,
             isErrorPracticeActive: false,
+            rootDictationMeta: null,
             retryWordQueue: [],
             isUnitRetrying: false,
             ...restoreLoopCount(get),
@@ -1141,6 +1277,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           isUnitFinished: false,
           isCurrentWordSplit: false,
           isErrorPracticeActive: false,
+          rootDictationMeta: null,
           retryWordQueue: [],
           isUnitRetrying: false,
           ...restoreLoopCount(get),
@@ -1178,6 +1315,11 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           // 同模式下保留错词练习现场；跨模式切换则视为离开错词练习
           if (get().mode === nextMode) return
           await get().exitErrorPractice()
+        }
+        if (get().rootDictationMeta) {
+          // 词根派生词默写仅在默写页保留；切去学习/音标页则退出词根默写
+          if (nextMode === 'dictation') return
+          await get().exitRootDictation()
         }
 
         const currentBookId = get().currentBookId
@@ -1521,20 +1663,24 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
           // 如果打完整个单词
           if (nextInput.length === targetWord.length) {
-            const attemptPromise = recordWordAttempt(currentWord.id, currentBookId, true, mode, currentWord)
+            const isRootDictation = Boolean(get().rootDictationMeta)
+            // 词根派生词默写不做默写记录，不写入 word_records
+            const attemptPromise = isRootDictation
+              ? Promise.resolve(null)
+              : recordWordAttempt(currentWord.id, currentBookId, true, mode, currentWord)
 
             if (currentWordRemainingLoops > 1) {
+              // 拼对瞬间立即点亮当前这一格进度条，再延迟清空输入框准备下一遍
+              set({ currentWordRemainingLoops: currentWordRemainingLoops - 1 })
               if (isCorrectSoundEnabled) {
                 audioEngine.playCorrectSound(feedbackVolume)
               }
               setTimeout(() => {
-                set({
-                  currentInput: '',
-                  currentWordRemainingLoops: currentWordRemainingLoops - 1,
-                })
+                set({ currentInput: '' })
               }, 150)
             } else {
-              // 达到消灭标准（打满当前循环次数）
+              // 最后一遍拼对：先立即点亮最后一格进度条，再播正音并切下一个词
+              set({ currentWordRemainingLoops: 0 })
               if (isCorrectSoundEnabled) {
                 audioEngine.playCorrectSound(feedbackVolume)
               }
@@ -1605,14 +1751,26 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           })
 
           if (mode === 'dictation') {
-            recordWordAttempt(currentWord.id, currentBookId, false, mode, currentWord)
-            persistRetryWord(get, currentWord.id, get().activeWordIndex)
+            const { isErrorPracticeActive, conqueredErrorWordIds, rootDictationMeta, starredWordIds } = get()
+            if (rootDictationMeta) {
+              // 词根派生词默写：保持相同判错机制，不做默写记录，默写错了自动加入生词本
+              if (!starredWordIds.includes(currentWord.id)) {
+                set((s) => ({
+                  starredWordIds: s.starredWordIds.includes(currentWord.id)
+                    ? s.starredWordIds
+                    : [...s.starredWordIds, currentWord.id],
+                }))
+                void toggleStarWord(currentWord.id, 'root_practice', currentWord)
+              }
+            } else {
+              recordWordAttempt(currentWord.id, currentBookId, false, mode, currentWord)
+              persistRetryWord(get, currentWord.id, get().activeWordIndex)
+            }
             set((state) => {
               const inQueue = state.retryWordQueue.some((w) => w.id === currentWord.id)
               return inQueue ? {} : { retryWordQueue: [...state.retryWordQueue, currentWord] }
             })
 
-            const { isErrorPracticeActive, conqueredErrorWordIds } = get()
             if (isErrorPracticeActive && currentWord) {
               set({
                 currentWordRemainingLoops: 3,
@@ -1653,8 +1811,20 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             })
           }
           if (mode === 'dictation') {
-            recordWordAttempt(currentWord.id, currentBookId, false, mode, currentWord)
-            persistRetryWord(get, currentWord.id, get().activeWordIndex)
+            const { rootDictationMeta, starredWordIds } = get()
+            if (rootDictationMeta) {
+              if (!starredWordIds.includes(currentWord.id)) {
+                set((s) => ({
+                  starredWordIds: s.starredWordIds.includes(currentWord.id)
+                    ? s.starredWordIds
+                    : [...s.starredWordIds, currentWord.id],
+                }))
+                void toggleStarWord(currentWord.id, 'root_practice', currentWord)
+              }
+            } else {
+              recordWordAttempt(currentWord.id, currentBookId, false, mode, currentWord)
+              persistRetryWord(get, currentWord.id, get().activeWordIndex)
+            }
             set((state) => {
               const inQueue = state.retryWordQueue.some((w) => w.id === currentWord.id)
               return inQueue ? {} : { retryWordQueue: [...state.retryWordQueue, currentWord] }
