@@ -35,18 +35,18 @@ export function AppSidebar() {
   const setNavLayout = useWorkspaceStore((state) => state.setNavLayout)
 
   const navItems: NavItem[] = [
+    { label: '音标学习', icon: PhoneticLearnIcon, href: '/phonetics/learn' },
+    { label: '音标练习', icon: Mic, href: '/phonetics' },
     { label: '单词查询', icon: DictionaryIcon, href: '/dictionary' },
     { label: '单词学习', icon: GraduationCap, href: '/learn' },
     { label: '单词默写', icon: PenLine, href: '/dictation' },
-    { label: '音标学习', icon: PhoneticLearnIcon, href: '/phonetics/learn' },
-    { label: '音标练习', icon: Mic, href: '/phonetics' },
-    { label: '词库管理', icon: Library, href: '/books' },
     { label: '生错词本', icon: BookMarked, href: '/errors' },
     { label: '词根词缀', icon: Sprout, href: '/roots' },
-    { label: '基础语法', icon: SpellCheck, href: '/grammar' },
+    { label: '词库管理', icon: Library, href: '/books' },
     { label: '听力广场', icon: Headphones, href: '/radio' },
     { label: '句子翻译', icon: Languages, href: '/translate' },
     { label: '文章阅读', icon: BookOpenText, href: '/reading' },
+    { label: '基础语法', icon: SpellCheck, href: '/grammar' },
   ]
 
   // 登录页等独立页面或已切换到底部 Dock 模式时不展示左侧栏
