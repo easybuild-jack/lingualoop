@@ -30,6 +30,10 @@ export interface SkinTokens {
   muted: string
   /** 弱化文字色 */
   mutedForeground: string
+  /** 品牌大象 Logo (/logo111.png) 随皮肤主色联动的 CSS filter */
+  logoFilter: string
+  /** AI 小象机器人 (/logo222.png) 滤镜，缺省时复用 logoFilter */
+  mascotFilter?: string
 }
 
 export interface Skin {
@@ -57,6 +61,7 @@ export const SKINS: Skin[] = [
       border: 'rgba(255, 255, 255, 0.07)',
       muted: 'rgba(255, 255, 255, 0.06)',
       mutedForeground: '#94A3B8',
+      logoFilter: 'none',
     },
   },
   {
@@ -74,6 +79,7 @@ export const SKINS: Skin[] = [
       border: 'rgba(244, 114, 182, 0.12)',
       muted: 'rgba(255, 255, 255, 0.06)',
       mutedForeground: '#BFA3C4',
+      logoFilter: 'hue-rotate(160deg) saturate(0.85) brightness(0.98)',
     },
   },
   {
@@ -91,6 +97,7 @@ export const SKINS: Skin[] = [
       border: 'rgba(251, 146, 60, 0.12)',
       muted: 'rgba(255, 255, 255, 0.06)',
       mutedForeground: '#C7AFA8',
+      logoFilter: 'hue-rotate(-144deg) saturate(1.25) brightness(1.1)',
     },
   },
   {
@@ -108,6 +115,7 @@ export const SKINS: Skin[] = [
       border: 'rgba(129, 140, 248, 0.14)',
       muted: 'rgba(255, 255, 255, 0.06)',
       mutedForeground: '#8E9BB5',
+      logoFilter: 'hue-rotate(80deg) saturate(0.95) brightness(0.95)',
     },
   },
   {
@@ -127,6 +135,8 @@ export const SKINS: Skin[] = [
       border: 'rgba(24, 52, 48, 0.11)',
       muted: 'rgba(24, 52, 48, 0.06)',
       mutedForeground: '#667C78',
+      logoFilter: 'hue-rotate(6deg) saturate(0.95) brightness(0.76)',
+      mascotFilter: 'hue-rotate(6deg) saturate(0.95) brightness(0.95)',
     },
   },
   {
@@ -146,6 +156,7 @@ export const SKINS: Skin[] = [
       border: 'rgba(110, 118, 108, 0.20)',
       muted: 'rgba(110, 118, 108, 0.08)',
       mutedForeground: '#6E766C',
+      logoFilter: 'hue-rotate(-80deg) saturate(0.95) brightness(0.95)',
     },
   },
 ]
@@ -171,4 +182,6 @@ export function applySkinTokens(tokens: SkinTokens) {
   root.style.setProperty('--border', tokens.border)
   root.style.setProperty('--muted', tokens.muted)
   root.style.setProperty('--muted-foreground', tokens.mutedForeground)
+  root.style.setProperty('--logo-filter', tokens.logoFilter)
+  root.style.setProperty('--mascot-filter', tokens.mascotFilter ?? tokens.logoFilter)
 }
