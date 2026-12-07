@@ -90,15 +90,33 @@ export function AiFloatingTrigger() {
                 setExpanded(true)
               }
             }}
-            className="pointer-events-auto flex items-center justify-end pl-3 py-3"
+            className="pointer-events-auto flex items-center justify-end pl-6 py-6"
           >
-            {/* 严格几何正半圆（高 = 2 × 宽）：休眠 28×56 -> 展开 88×176（AI 助手 / 口语陪练 / 查译） */}
-            <div
+            {/* 严格几何正半圆（高 = 2 × 宽）：休眠 28×56 -> 展开 96×192，展开带橡皮筋过冲回弹 */}
+            <motion.div
               tabIndex={isExpanded ? -1 : 0}
-              className={`relative rounded-l-full border border-r-0 backdrop-blur-md overflow-hidden flex flex-col justify-center select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-[width,height,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              initial={false}
+              animate={{
+                width: isExpanded ? 96 : 28,
+                height: isExpanded ? 192 : 56,
+              }}
+              transition={
                 isExpanded
-                  ? 'w-[88px] h-[176px] bg-sidebar/95 border-primary/40 shadow-[-8px_8px_28px_-6px_rgb(var(--primary-rgb)/0.3)]'
-                  : 'w-[28px] h-[56px] bg-sidebar/90 border-border shadow-[-6px_6px_20px_-6px_rgba(0,0,0,0.22)] cursor-pointer'
+                  ? {
+                      type: 'spring',
+                      stiffness: 430,
+                      damping: 17,
+                      mass: 0.72,
+                    }
+                  : {
+                      duration: 0.24,
+                      ease: [0.32, 0.72, 0, 1],
+                    }
+              }
+              className={`relative rounded-l-full border border-r-0 backdrop-blur-md overflow-hidden select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-[background-color,border-color,box-shadow] duration-250 ${
+                isExpanded
+                  ? 'bg-sidebar/95 border-primary/40 shadow-[-8px_8px_28px_-6px_rgb(var(--primary-rgb)/0.3)]'
+                  : 'bg-sidebar/90 border-border shadow-[-6px_6px_20px_-6px_rgba(0,0,0,0.22)] cursor-pointer'
               }`}
               role="region"
               aria-label="AI 助手、口语陪练与快速查译入口"
@@ -113,14 +131,23 @@ export function AiFloatingTrigger() {
                 <Sparkles className="size-4 text-primary" />
               </div>
 
-              {/* 展开态：三段正半圆（上 AI 助手 / 中 口语陪练 / 下 查译） */}
-              <div
-                className={`h-full w-full flex flex-col transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              {/* 展开态：180° 正半圆三等分 60° 径向扇区（上 AI 助手 / 中 口语 / 下 查译） */}
+              <motion.div
+                initial={false}
+                animate={{
+                  opacity: isExpanded ? 1 : 0,
+                  scale: isExpanded ? 1 : 0.86,
+                }}
+                transition={
                   isExpanded
-                    ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
-                    : 'opacity-0 scale-90 translate-x-2 pointer-events-none'
+                    ? { duration: 0.22, delay: 0.04, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0.12 }
+                }
+                className={`relative h-full w-full ${
+                  isExpanded ? 'pointer-events-auto' : 'pointer-events-none'
                 }`}
               >
+                {/* 扇区 1（上 60°）：AI 助手 */}
                 <button
                   type="button"
                   tabIndex={isExpanded ? 0 : -1}
@@ -130,18 +157,20 @@ export function AiFloatingTrigger() {
                   }}
                   title="打开 AI 助手"
                   aria-label="打开 AI 助手"
-                  className={`group flex-1 w-full flex flex-col items-center justify-end pb-2 pl-5 gap-0.5 cursor-pointer transition-colors ${
+                  style={{ clipPath: 'polygon(100% 50%, 100% 0%, 0% 0%, 0% 21.13%)' }}
+                  className={`group absolute inset-0 cursor-pointer transition-colors ${
                     catchingSlot === 'ai'
                       ? 'bg-primary/20'
-                      : 'hover:bg-primary/12 active:bg-primary/20'
+                      : 'hover:bg-primary/14 active:bg-primary/22'
                   }`}
                 >
-                  <Sparkles className="size-[17px] text-primary transition-transform duration-200 group-hover:scale-110" />
-                  <span className="text-[11px] font-semibold leading-none text-foreground">AI 助手</span>
+                  <span className="absolute left-[65%] top-[24%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 whitespace-nowrap">
+                    <Sparkles className="size-[17px] text-primary transition-transform duration-200 group-hover:scale-110" />
+                    <span className="text-[11px] font-semibold leading-none text-foreground">AI 助手</span>
+                  </span>
                 </button>
 
-                <div className="w-full h-px bg-border shrink-0" />
-
+                {/* 扇区 2（中 60°）：口语陪练 */}
                 <button
                   type="button"
                   tabIndex={isExpanded ? 0 : -1}
@@ -151,39 +180,41 @@ export function AiFloatingTrigger() {
                   }}
                   title={speakingOpen ? '关闭口语陪练' : '打开口语陪练'}
                   aria-label="口语陪练"
-                  className={`group flex-1 w-full flex flex-col items-center justify-center pl-2.5 gap-0.5 cursor-pointer transition-colors ${
+                  style={{ clipPath: 'polygon(100% 50%, 0% 21.13%, 0% 78.87%)' }}
+                  className={`group absolute inset-0 cursor-pointer transition-colors ${
                     catchingSlot === 'speaking'
                       ? 'bg-primary/20 text-primary'
                       : speakingOpen
                         ? 'bg-primary/12 text-primary'
-                        : 'hover:bg-primary/12 active:bg-primary/20'
+                        : 'hover:bg-primary/14 active:bg-primary/22'
                   }`}
                 >
-                  <span className="relative inline-flex items-center justify-center">
-                    <MessagesSquare
-                      className={`size-[17px] transition-all duration-200 group-hover:scale-110 ${
+                  <span className="absolute left-[42%] top-[50%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 whitespace-nowrap">
+                    <span className="relative inline-flex items-center justify-center">
+                      <MessagesSquare
+                        className={`size-[17px] transition-all duration-200 group-hover:scale-110 ${
+                          speakingOpen || catchingSlot === 'speaking'
+                            ? 'text-primary'
+                            : 'text-muted-foreground group-hover:text-primary'
+                        }`}
+                      />
+                      {speakingOpen && (
+                        <span className="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary" />
+                      )}
+                    </span>
+                    <span
+                      className={`text-[11px] leading-none transition-colors ${
                         speakingOpen || catchingSlot === 'speaking'
-                          ? 'text-primary'
-                          : 'text-muted-foreground group-hover:text-primary'
+                          ? 'font-semibold text-primary'
+                          : 'font-medium text-muted-foreground group-hover:text-foreground'
                       }`}
-                    />
-                    {speakingOpen && (
-                      <span className="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary" />
-                    )}
-                  </span>
-                  <span
-                    className={`text-[11px] leading-none transition-colors ${
-                      speakingOpen || catchingSlot === 'speaking'
-                        ? 'font-semibold text-primary'
-                        : 'font-medium text-muted-foreground group-hover:text-foreground'
-                    }`}
-                  >
-                    口语
+                    >
+                      口语
+                    </span>
                   </span>
                 </button>
 
-                <div className="w-full h-px bg-border shrink-0" />
-
+                {/* 扇区 3（下 60°）：快速查译 */}
                 <button
                   type="button"
                   tabIndex={isExpanded ? 0 : -1}
@@ -193,31 +224,68 @@ export function AiFloatingTrigger() {
                   }}
                   title={`快速查译 (${shortcutLabel})`}
                   aria-label={`快速查译 (${shortcutLabel})`}
-                  className={`group flex-1 w-full flex flex-col items-center justify-start pt-2 pl-5 gap-0.5 cursor-pointer transition-colors ${
+                  style={{ clipPath: 'polygon(100% 50%, 0% 78.87%, 0% 100%, 100% 100%)' }}
+                  className={`group absolute inset-0 cursor-pointer transition-colors ${
                     catchingSlot === 'lookup'
                       ? 'bg-primary/20'
-                      : 'hover:bg-primary/12 active:bg-primary/20'
+                      : 'hover:bg-primary/14 active:bg-primary/22'
                   }`}
                 >
-                  <Search
-                    className={`size-[16px] transition-all duration-200 group-hover:scale-110 ${
-                      catchingSlot === 'lookup'
-                        ? 'text-primary'
-                        : 'text-muted-foreground group-hover:text-primary'
-                    }`}
-                  />
-                  <span
-                    className={`text-[11px] leading-none transition-colors ${
-                      catchingSlot === 'lookup'
-                        ? 'font-semibold text-primary'
-                        : 'font-medium text-muted-foreground group-hover:text-foreground'
-                    }`}
-                  >
-                    查译
+                  <span className="absolute left-[65%] top-[76%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 whitespace-nowrap">
+                    <Search
+                      className={`size-[16px] transition-all duration-200 group-hover:scale-110 ${
+                        catchingSlot === 'lookup'
+                          ? 'text-primary'
+                          : 'text-muted-foreground group-hover:text-primary'
+                      }`}
+                    />
+                    <span
+                      className={`text-[11px] leading-none transition-colors ${
+                        catchingSlot === 'lookup'
+                          ? 'font-semibold text-primary'
+                          : 'font-medium text-muted-foreground group-hover:text-foreground'
+                      }`}
+                    >
+                      查译
+                    </span>
                   </span>
                 </button>
-              </div>
-            </div>
+
+                {/* 两条从右缘圆心发出的 60° 径向等分细线（替代硬水平横线） */}
+                <svg
+                  viewBox="0 0 100 200"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full text-border"
+                >
+                  <defs>
+                    <linearGradient id="ai-radial-sep" x1="100%" y1="50%" x2="0%" y2="50%">
+                      <stop offset="0%" stopColor="currentColor" stopOpacity="0.35" />
+                      <stop offset="45%" stopColor="currentColor" stopOpacity="0.95" />
+                      <stop offset="100%" stopColor="currentColor" stopOpacity="0.6" />
+                    </linearGradient>
+                  </defs>
+                  <line
+                    x1="100"
+                    y1="100"
+                    x2="13.4"
+                    y2="50"
+                    stroke="url(#ai-radial-sep)"
+                    strokeWidth="1.2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <line
+                    x1="100"
+                    y1="100"
+                    x2="13.4"
+                    y2="150"
+                    stroke="url(#ai-radial-sep)"
+                    strokeWidth="1.2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </motion.div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
