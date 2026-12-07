@@ -1,0 +1,531 @@
+/* =========================================================================
+   LinguaLoop · 液态毛玻璃双胶囊样板样式 (Scoped to .lg-preview-root)
+   ========================================================================= */
+
+.lg-preview-root {
+  --lg-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --lg-font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --lg-font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+
+  /* 默认：视频同款纯裸粉（无光晕、高级耐看） */
+  --lg-bg-base: #DFC6BD;
+  --lg-fg: #1D1A18;
+  --lg-fg-soft: #443B36;
+  --lg-muted-fg: #756760;
+  --lg-primary: #C26B46;
+  --lg-primary-rgb: 194, 107, 70;
+  --lg-accent: #B45309;
+  --lg-accent-soft: #92400E;
+  --lg-danger: #DC2626;
+
+  /* 外层主玻璃胶囊（左侧菜单胶囊 + 右侧主舞台胶囊） */
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(255, 255, 255, 0.44) 55%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+  --lg-capsule-border: rgba(255, 255, 255, 0.78);
+  --lg-capsule-highlight: rgba(255, 255, 255, 0.96);
+  --lg-capsule-shadow:
+    0 26px 60px -20px rgba(84, 52, 36, 0.18),
+    0 6px 18px rgba(84, 52, 36, 0.08);
+
+  /* 内层嵌套子模块玻璃卡 */
+  --lg-sub-bg: rgba(255, 253, 251, 0.56);
+  --lg-sub-border: rgba(255, 255, 255, 0.74);
+
+  /* 深炭黑视觉锚点卡（构词记忆） */
+  --lg-anchor-bg: linear-gradient(155deg, #21201D 0%, #171715 100%);
+  --lg-anchor-fg: #FAF8F5;
+
+  /* 胶囊按钮 / 滑块 */
+  --lg-pill-bg: rgba(255, 255, 255, 0.54);
+  --lg-pill-solid: #FAF6F3;
+  --lg-pill-hover: rgba(255, 255, 255, 0.88);
+  --lg-nav-pill-bg: rgba(255, 255, 255, 0.86);
+  --lg-nav-pill-shadow: inset 0 1px 0 #ffffff, 0 10px 24px -8px rgba(84, 52, 36, 0.18);
+
+  --lg-divider: rgba(64, 46, 36, 0.09);
+  --lg-line-strong: rgba(64, 46, 36, 0.24);
+  --lg-line-soft: rgba(64, 46, 36, 0.11);
+  --lg-kbd-bg: rgba(255, 255, 255, 0.82);
+  --lg-modal-bg: rgba(255, 251, 248, 0.90);
+  --lg-spot-color: rgba(194, 107, 70, 0.12);
+  --lg-spot-border: rgba(194, 107, 70, 0.62);
+  --lg-gooey-selected-fg: #FFFFFF;
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--lg-bg-base);
+  color: var(--lg-fg);
+  font-family: var(--lg-font-sans);
+  transition: background-color 0.4s ease, color 0.3s ease;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* ===== 浅柔纯粉 ===== */
+.lg-preview-root[data-bg="soft-pink"] {
+  --lg-bg-base: #EDD9D2;
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.50) 55%,
+    rgba(255, 255, 255, 0.65) 100%
+  );
+  --lg-capsule-border: rgba(255, 255, 255, 0.86);
+  --lg-sub-bg: rgba(255, 254, 253, 0.62);
+  --lg-pill-solid: #FCF9F7;
+  --lg-capsule-shadow:
+    0 24px 54px -18px rgba(84, 52, 36, 0.14),
+    0 4px 16px rgba(84, 52, 36, 0.06);
+}
+
+/* ===== 沉静暗夜（对应 LinguaLoop 经典 slate-mint 暗色液态玻璃） ===== */
+.lg-preview-root[data-bg="slate-dark"] {
+  --lg-bg-base: #0D1117;
+  --lg-fg: #F3F6F9;
+  --lg-fg-soft: #CBD5E1;
+  --lg-muted-fg: #8B9BB0;
+  --lg-primary: #5EEAD4;
+  --lg-primary-rgb: 94, 234, 212;
+  --lg-accent: #FEBC2E;
+  --lg-accent-soft: #FDE68A;
+  --lg-danger: #F87171;
+
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.028) 52%,
+    rgba(255, 255, 255, 0.055) 100%
+  );
+  --lg-capsule-border: rgba(255, 255, 255, 0.13);
+  --lg-capsule-highlight: rgba(255, 255, 255, 0.24);
+  --lg-capsule-shadow:
+    0 28px 64px -18px rgba(0, 0, 0, 0.72),
+    0 6px 20px rgba(0, 0, 0, 0.38);
+
+  --lg-sub-bg: rgba(255, 255, 255, 0.042);
+  --lg-sub-border: rgba(255, 255, 255, 0.095);
+  --lg-anchor-bg: linear-gradient(155deg, #070A0E 0%, #0B1016 100%);
+  --lg-anchor-fg: #F3F6F9;
+
+  --lg-pill-bg: rgba(255, 255, 255, 0.065);
+  --lg-pill-solid: #1B232E;
+  --lg-pill-hover: rgba(255, 255, 255, 0.13);
+  --lg-nav-pill-bg: rgba(255, 255, 255, 0.12);
+  --lg-nav-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px rgba(0, 0, 0, 0.52);
+
+  --lg-divider: rgba(255, 255, 255, 0.085);
+  --lg-line-strong: rgba(255, 255, 255, 0.22);
+  --lg-line-soft: rgba(255, 255, 255, 0.09);
+  --lg-kbd-bg: rgba(255, 255, 255, 0.08);
+  --lg-modal-bg: rgba(16, 21, 29, 0.90);
+  --lg-spot-color: rgba(94, 234, 212, 0.12);
+  --lg-spot-border: rgba(94, 234, 212, 0.62);
+  --lg-gooey-selected-fg: #0B1215;
+}
+
+/* ===== 暮色曜蓝（对应 oxford-twilight 深空靛蓝液态玻璃） ===== */
+.lg-preview-root[data-bg="oxford-dark"] {
+  --lg-bg-base: #090D1A;
+  --lg-fg: #F1F5FF;
+  --lg-fg-soft: #C7D2FE;
+  --lg-muted-fg: #8E9BB5;
+  --lg-primary: #818CF8;
+  --lg-primary-rgb: 129, 140, 248;
+  --lg-accent: #FBBF24;
+  --lg-accent-soft: #FDE68A;
+  --lg-danger: #FB7185;
+
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(165, 180, 252, 0.10) 0%,
+    rgba(255, 255, 255, 0.025) 52%,
+    rgba(129, 140, 248, 0.06) 100%
+  );
+  --lg-capsule-border: rgba(165, 180, 252, 0.16);
+  --lg-capsule-highlight: rgba(224, 231, 255, 0.26);
+  --lg-capsule-shadow:
+    0 28px 64px -18px rgba(2, 4, 14, 0.78),
+    0 6px 20px rgba(2, 4, 14, 0.42);
+
+  --lg-sub-bg: rgba(255, 255, 255, 0.04);
+  --lg-sub-border: rgba(165, 180, 252, 0.11);
+  --lg-anchor-bg: linear-gradient(155deg, #060913 0%, #0C1124 100%);
+  --lg-anchor-fg: #F1F5FF;
+
+  --lg-pill-bg: rgba(255, 255, 255, 0.065);
+  --lg-pill-solid: #171E35;
+  --lg-pill-hover: rgba(255, 255, 255, 0.13);
+  --lg-nav-pill-bg: rgba(129, 140, 248, 0.18);
+  --lg-nav-pill-shadow: inset 0 1px 0 rgba(224, 231, 255, 0.30), 0 8px 20px -8px rgba(0, 0, 0, 0.55);
+
+  --lg-divider: rgba(165, 180, 252, 0.10);
+  --lg-line-strong: rgba(224, 231, 255, 0.22);
+  --lg-line-soft: rgba(224, 231, 255, 0.09);
+  --lg-kbd-bg: rgba(255, 255, 255, 0.08);
+  --lg-modal-bg: rgba(13, 18, 34, 0.92);
+  --lg-spot-color: rgba(129, 140, 248, 0.14);
+  --lg-spot-border: rgba(129, 140, 248, 0.65);
+  --lg-gooey-selected-fg: #090D1A;
+}
+
+/* ===== 纯淡雾青 ===== */
+.lg-preview-root[data-bg="pale-mist"] {
+  --lg-bg-base: #EAF1EF;
+  --lg-fg: #182624;
+  --lg-fg-soft: #374A47;
+  --lg-muted-fg: #667C78;
+  --lg-primary: #0F7F73;
+  --lg-primary-rgb: 15, 127, 115;
+  --lg-accent: #C97308;
+  --lg-accent-soft: #A15507;
+  --lg-danger: #DC2626;
+
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.54) 55%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  --lg-capsule-border: rgba(255, 255, 255, 0.92);
+  --lg-capsule-highlight: #FFFFFF;
+  --lg-capsule-shadow:
+    0 24px 52px -18px rgba(24, 52, 48, 0.15),
+    0 4px 16px rgba(24, 52, 48, 0.06);
+
+  --lg-sub-bg: rgba(255, 255, 255, 0.56);
+  --lg-sub-border: rgba(255, 255, 255, 0.88);
+  --lg-anchor-bg: linear-gradient(155deg, #212B29 0%, #17201E 100%);
+  --lg-anchor-fg: #F4F7F6;
+
+  --lg-pill-bg: rgba(255, 255, 255, 0.68);
+  --lg-pill-solid: #FFFFFF;
+  --lg-pill-hover: rgba(255, 255, 255, 0.96);
+  --lg-nav-pill-bg: rgba(255, 255, 255, 0.92);
+  --lg-nav-pill-shadow: inset 0 1px 0 #FFFFFF, 0 8px 20px -8px rgba(20, 56, 52, 0.16);
+
+  --lg-divider: rgba(24, 52, 48, 0.09);
+  --lg-line-strong: rgba(24, 52, 48, 0.22);
+  --lg-line-soft: rgba(24, 52, 48, 0.11);
+  --lg-kbd-bg: rgba(255, 255, 255, 0.86);
+  --lg-modal-bg: rgba(252, 254, 253, 0.92);
+  --lg-spot-color: rgba(15, 127, 115, 0.10);
+  --lg-spot-border: rgba(15, 127, 115, 0.52);
+}
+
+/* ===== 纯淡米纸 ===== */
+.lg-preview-root[data-bg="pale-paper"] {
+  --lg-bg-base: #F3EFE6;
+  --lg-fg: #211D18;
+  --lg-fg-soft: #433C34;
+  --lg-muted-fg: #7A7166;
+  --lg-primary: #C26B46;
+  --lg-primary-rgb: 194, 107, 70;
+  --lg-accent: #B45309;
+  --lg-accent-soft: #92400E;
+  --lg-danger: #DC2626;
+
+  --lg-capsule-bg: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(255, 255, 255, 0.56) 55%,
+    rgba(255, 255, 255, 0.74) 100%
+  );
+  --lg-capsule-border: rgba(255, 255, 255, 0.92);
+  --lg-capsule-highlight: #FFFFFF;
+  --lg-capsule-shadow:
+    0 24px 52px -18px rgba(64, 52, 36, 0.14),
+    0 4px 16px rgba(64, 52, 36, 0.06);
+
+  --lg-sub-bg: rgba(255, 254, 250, 0.60);
+  --lg-sub-border: rgba(255, 255, 255, 0.88);
+  --lg-anchor-bg: linear-gradient(155deg, #21201D 0%, #171715 100%);
+  --lg-anchor-fg: #FAF8F5;
+
+  --lg-pill-bg: rgba(255, 255, 255, 0.70);
+  --lg-pill-solid: #FFFDF9;
+  --lg-pill-hover: rgba(255, 255, 255, 0.96);
+  --lg-nav-pill-bg: rgba(255, 255, 255, 0.92);
+  --lg-nav-pill-shadow: inset 0 1px 0 #FFFFFF, 0 8px 20px -8px rgba(64, 52, 36, 0.15);
+
+  --lg-divider: rgba(64, 52, 36, 0.09);
+  --lg-line-strong: rgba(64, 52, 36, 0.22);
+  --lg-line-soft: rgba(64, 52, 36, 0.11);
+  --lg-kbd-bg: rgba(255, 255, 255, 0.86);
+  --lg-modal-bg: rgba(255, 253, 249, 0.92);
+  --lg-spot-color: rgba(194, 107, 70, 0.11);
+  --lg-spot-border: rgba(194, 107, 70, 0.56);
+}
+
+/* ===== 外层双玻璃胶囊通用材质 ===== */
+.lg-glass-capsule {
+  background: var(--lg-capsule-bg);
+  border: 1px solid var(--lg-capsule-border);
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  box-shadow: inset 0 1.5px 0 var(--lg-capsule-highlight), var(--lg-capsule-shadow);
+}
+
+/* ===== 内层嵌套玻璃子卡片 ===== */
+.lg-sub-card {
+  background: var(--lg-sub-bg);
+  border: 1px solid var(--lg-sub-border);
+  box-shadow: inset 0 1px 0 var(--lg-capsule-highlight);
+}
+
+.lg-anchor-card {
+  background: var(--lg-anchor-bg);
+  color: var(--lg-anchor-fg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 32px -14px rgba(0, 0, 0, 0.42);
+}
+
+/* ===== 交互 02：光跟着鼠标走 + 局部边框点亮 + 轻微 3D 倾角 ===== */
+.lg-light-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.22s ease-out, box-shadow 0.3s ease;
+}
+
+.lg-light-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    var(--lg-spot-color),
+    transparent 68%
+  );
+  transition: opacity 0.3s ease;
+  z-index: 0;
+}
+
+.lg-light-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    230px circle at var(--mx, 50%) var(--my, 50%),
+    var(--lg-spot-border),
+    transparent 65%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 0.3s ease;
+  z-index: 3;
+}
+
+.lg-light-card:hover::before,
+.lg-light-card:hover::after {
+  opacity: 1;
+}
+
+.lg-light-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== 交互 04：水滴分裂筛选 (SVG Gooey Metaball) ===== */
+.lg-gooey-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  filter: url(#lg-gooey-filter);
+  padding: 2px 4px;
+}
+
+.lg-gooey-trigger {
+  position: relative;
+  z-index: 3;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: var(--lg-pill-solid);
+  color: var(--lg-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lg-gooey-trigger:active {
+  transform: scale(0.94);
+}
+
+.lg-gooey-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+  max-width: 0;
+  opacity: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition:
+    max-width 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+    margin-left 0.35s ease,
+    opacity 0.24s ease;
+}
+
+.lg-gooey-wrap.open .lg-gooey-options {
+  max-width: 260px;
+  margin-left: 8px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lg-gooey-opt {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: var(--lg-pill-solid);
+  color: var(--lg-muted-fg);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transform: translateX(-28px) scale(0.6);
+  transition:
+    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.lg-gooey-wrap.open .lg-gooey-opt {
+  transform: translateX(0) scale(1);
+}
+
+.lg-gooey-wrap.open .lg-gooey-opt:nth-child(2) { transition-delay: 0.04s; }
+.lg-gooey-wrap.open .lg-gooey-opt:nth-child(3) { transition-delay: 0.08s; }
+.lg-gooey-wrap.open .lg-gooey-opt:nth-child(4) { transition-delay: 0.12s; }
+
+.lg-gooey-opt:hover {
+  color: var(--lg-fg);
+}
+
+.lg-gooey-opt.selected {
+  background: var(--lg-primary);
+  color: var(--lg-gooey-selected-fg);
+  font-weight: 600;
+}
+
+/* ===== 四线三格实时跟打 ===== */
+.lg-typing-stage {
+  position: relative;
+  width: min(520px, 100%);
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lg-typing-stage.shake {
+  animation: lg-shake-x 0.22s ease-in-out;
+}
+
+@keyframes lg-shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.lg-four-lines {
+  position: absolute;
+  inset: 7px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.lg-four-lines div:nth-child(1),
+.lg-four-lines div:nth-child(3) {
+  border-bottom: 1px solid var(--lg-line-strong);
+}
+.lg-four-lines div:nth-child(2) {
+  border-bottom: 1px dashed var(--lg-line-soft);
+}
+.lg-four-lines div:nth-child(4) {
+  border-bottom: 1px solid var(--lg-line-soft);
+}
+
+.lg-typing-stage.typo .lg-four-lines div {
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.lg-char-pop {
+  animation: lg-char-pop-anim 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lg-char-pop-anim {
+  from { transform: translateY(-10px) scale(1.08); opacity: 0.4; }
+  to { transform: translateY(-4px) scale(1); opacity: 1; }
+}
+
+.lg-caret-blink {
+  animation: lg-blink 0.95s infinite;
+}
+
+@keyframes lg-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+.lg-key-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--lg-primary-rgb), 0.65);
+  pointer-events: none;
+  animation: lg-ripple-out 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes lg-ripple-out {
+  0% { transform: scale(0.5); opacity: 0.85; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+/* 隐藏滚动条但保留滚动 */
+.lg-no-scrollbar {
+  scrollbar-width: none;
+}
+.lg-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* kbd 键帽 */
+.lg-kbd {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: var(--lg-kbd-bg);
+  border: 1px solid var(--lg-capsule-border);
+  border-bottom-width: 2px;
+  font-family: var(--lg-font-mono);
+  font-size: 11px;
+  color: var(--lg-fg-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
