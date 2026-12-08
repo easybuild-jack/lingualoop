@@ -23,6 +23,7 @@ import { subscribeCloudRefresh } from '@/core/cloud/realtime'
 import { getRepositories } from '@/db/repository'
 import { useTranslateStore } from '@/store/useTranslateStore'
 import { isOfficialTranslationBook } from '@/resources/translateData'
+import { deleteCustomReadingArticle, isBuiltInReadingArticle } from '@/lib/readingStorage'
 import {
   type LocalFolder,
   type LocalVideoEntry,
@@ -721,6 +722,7 @@ export default function RadioPage() {
     title: string
     isLocal: boolean
     translationBookId?: string
+    readingArticleId?: string
   } | null>(null)
   const [isDeletingItem, setIsDeletingItem] = useState(false)
 
@@ -751,13 +753,17 @@ export default function RadioPage() {
         removed.translationBookId && !isOfficialTranslationBook(removed.translationBookId)
           ? removed.translationBookId
           : undefined,
+      readingArticleId:
+        removed.readingArticleId && !isBuiltInReadingArticle(removed.readingArticleId)
+          ? removed.readingArticleId
+          : undefined,
     })
   }
 
-  // 确认永久删除视频：云模式先真实删库，成功后再更新列表；若有关联自定义句库则一并删除
+  // 确认永久删除视频：云模式先真实删库，成功后再更新列表；若有关联自定义句库/文章则一并删除
   const handleConfirmDeleteItem = async () => {
     if (!itemToDelete) return
-    const { id, isLocal, translationBookId } = itemToDelete
+    const { id, isLocal, translationBookId, readingArticleId } = itemToDelete
     setIsDeletingItem(true)
     try {
       if (isLocal) {
@@ -783,6 +789,9 @@ export default function RadioPage() {
       }
       if (translationBookId) {
         await useTranslateStore.getState().deleteCustomBook(translationBookId)
+      }
+      if (readingArticleId) {
+        await deleteCustomReadingArticle(readingArticleId)
       }
       const remaining = items.filter((i) => i.id !== id)
       setItems(remaining)
@@ -1156,6 +1165,7 @@ export default function RadioPage() {
             : [
                 isCloudMode() ? '该条目将从云端数据库真实删除' : '该条目将从当前列表移除',
                 ...(itemToDelete?.translationBookId ? ['关联的配套翻译句库也将一并删除'] : []),
+                ...(itemToDelete?.readingArticleId ? ['关联的配套阅读文章也将一并删除'] : []),
               ]
         }
         isDeleting={isDeletingItem}

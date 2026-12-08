@@ -56,6 +56,8 @@ export interface RadioItem {
   playCount: number
   /** 关联的翻译句库 id，播放页据此显示「去练翻译」入口 */
   translationBookId?: string
+  /** 关联的阅读文章 id，播放页据此显示「去读文章」入口 */
+  readingArticleId?: string
 }
 
 export const SCENARIO_ICONS: Record<string, string> = {
