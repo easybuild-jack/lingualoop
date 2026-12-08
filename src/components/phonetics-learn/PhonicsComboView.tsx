@@ -62,9 +62,8 @@ export function PhonicsComboView({ items, onJumpToIpa }: PhonicsComboViewProps) 
                       type="button"
                       onClick={(e) => handlePlayIpa(e, ipa)}
                       title={`试听音标 ${ipa}`}
-                      className={`h-8 pl-1.5 pr-2 rounded-md inline-flex items-center gap-1 font-serif text-base whitespace-nowrap transition-colors cursor-pointer ${
-                        isIpaPlaying ? 'text-primary bg-primary/10' : 'text-primary hover:bg-muted'
-                      }`}
+                      className={`h-8 pl-1.5 pr-2 rounded-md inline-flex items-center gap-1 font-serif text-base whitespace-nowrap transition-colors cursor-pointer ${isIpaPlaying ? 'text-primary bg-primary/10' : 'text-primary hover:bg-muted'
+                        }`}
                     >
                       <Volume2 className={`size-3.5 ${isIpaPlaying ? 'animate-pulse' : 'opacity-60'}`} />
                       {ipa}
@@ -104,6 +103,7 @@ export function PhonicsComboView({ items, onJumpToIpa }: PhonicsComboViewProps) 
                 phonetic={ex.phonetic}
                 meaning={ex.meaning}
                 highlight={ex.highlight}
+                focusPhonetics={rule.phonetics}
                 isPlaying={playingWord === ex.word}
                 onClick={(e) => handlePlayWord(e, ex)}
               />
