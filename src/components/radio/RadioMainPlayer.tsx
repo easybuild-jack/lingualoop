@@ -1,12 +1,14 @@
 'use client'
 
-import React from 'react'
+import React, { useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
   type RadioItem,
   type PlayMode,
 } from '@/resources/radioData'
 import { useTranslateStore } from '@/store/useTranslateStore'
+import { isCloudMode, subscribeCloudMode } from '@/core/cloud/config'
+import { hasLocalReadingArticle } from '@/lib/readingStorage'
 import {
   Play,
   Pause,
@@ -21,6 +23,7 @@ import {
   Maximize2,
   Disc3,
   Languages,
+  BookOpen,
 } from 'lucide-react'
 
 import { RadioStudioVisualizer } from './RadioStudioVisualizer'
@@ -69,9 +72,14 @@ export function RadioMainPlayer({
   videoRef,
   audioRef,
 }: RadioMainPlayerProps) {
+  const cloudMode = useSyncExternalStore(subscribeCloudMode, isCloudMode, () => false)
   const linkedBookId = item?.translationBookId
   const hasLinkedBook = useTranslateStore((s) =>
     Boolean(linkedBookId && s.books.some((b) => b.id === linkedBookId))
+  )
+  const linkedArticleId = item?.readingArticleId
+  const hasLinkedArticle = Boolean(
+    linkedArticleId && (cloudMode || hasLocalReadingArticle(linkedArticleId))
   )
 
   if (!item) {
@@ -138,14 +146,27 @@ export function RadioMainPlayer({
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{item.description}</p>
           )}
         </div>
-        {item.translationBookId && hasLinkedBook && (
-          <Link
-            href={`/translate?book=${encodeURIComponent(item.translationBookId)}`}
-            className="shrink-0 self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-[14px] font-medium transition-colors"
-          >
-            <Languages className="size-4" />
-            去练翻译
-          </Link>
+        {((item.translationBookId && hasLinkedBook) || (item.readingArticleId && hasLinkedArticle)) && (
+          <div className="shrink-0 self-start flex items-center gap-2">
+            {item.readingArticleId && hasLinkedArticle && (
+              <Link
+                href={`/reading?article=${encodeURIComponent(item.readingArticleId)}`}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary text-[14px] font-medium transition-colors"
+              >
+                <BookOpen className="size-4" />
+                去读文章
+              </Link>
+            )}
+            {item.translationBookId && hasLinkedBook && (
+              <Link
+                href={`/translate?book=${encodeURIComponent(item.translationBookId)}`}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-[14px] font-medium transition-colors"
+              >
+                <Languages className="size-4" />
+                去练翻译
+              </Link>
+            )}
+          </div>
         )}
       </div>
 

@@ -261,11 +261,13 @@ create table if not exists radio_items (
   transcript         text,
   translation        text,
   translation_book_id text    references translate_books(id) on delete set null,
+  reading_article_id  text    references reading_articles(id) on delete set null,
   created_at         bigint  not null default public.now_ms(),
   updated_at         bigint  not null default public.now_ms(),
   server_updated_at  bigint  not null default public.now_ms()
 );
 alter table radio_items add column if not exists translation_book_id text references translate_books(id) on delete set null;
+alter table radio_items add column if not exists reading_article_id text references reading_articles(id) on delete set null;
 create index if not exists radio_items_account_idx on radio_items (account_id);
 
 -- -----------------------------------------------------------------------------

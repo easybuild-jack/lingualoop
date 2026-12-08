@@ -386,6 +386,7 @@ interface RadioRow {
   transcript: string | null
   translation: string | null
   translation_book_id?: string | null
+  reading_article_id?: string | null
   created_at: number
 }
 
@@ -404,6 +405,7 @@ function radioFromRow(row: RadioRow): RadioItem {
     transcript: row.transcript ?? undefined,
     translation: row.translation ?? undefined,
     translationBookId: row.translation_book_id ?? undefined,
+    readingArticleId: row.reading_article_id ?? undefined,
     createdAt: row.created_at,
     playCount: 0,
   }
@@ -424,6 +426,7 @@ function radioToRow(item: RadioItem) {
       transcript: item.transcript ?? null,
       translation: item.translation ?? null,
       translation_book_id: item.translationBookId ?? null,
+      reading_article_id: item.readingArticleId ?? null,
       created_at: item.createdAt || Date.now(),
       updated_at: Date.now(),
     },

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useId, useRef, useEffect } from 'react'
+import React, { useState, useId, useRef, useEffect, useMemo } from 'react'
 import {
   type RadioItem,
   type RadioCategory,
@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Upload,
   FileJson,
+  FileText,
   Loader2,
   Sparkles,
   CloudUpload,
@@ -25,10 +26,12 @@ import { contentOwnerFor, type ContentVisibility } from '@/core/cloud/visibility
 import { isCloudSignedIn } from '@/core/cloud/config'
 import type { TranslationBook } from '@/types'
 import { DEFAULT_TRANSLATION_BOOKS } from '@/resources/translateData'
+import type { ReadingArticle } from '@/resources/readingData'
 import { useTranslateStore } from '@/store/useTranslateStore'
 import { useAiAssistantStore } from '@/store/useAiAssistantStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useObjectStorageStore } from '@/store/useObjectStorageStore'
+import { dictionaryLoader } from '@/core/dictionaryLoader'
 import {
   OBJECT_STORAGE_PROVIDER_META,
   isObjectStorageReady,
@@ -40,6 +43,15 @@ import {
   enrichIncompleteSentencesWithAi,
   type ParsedSentenceImportResult,
 } from '@/lib/sentenceImport'
+import {
+  parseReadingImportContent,
+  enrichReadingArticleWithAi,
+  type ParsedReadingImportResult,
+} from '@/lib/readingImport'
+import {
+  saveCustomReadingArticle,
+  deleteCustomReadingArticle,
+} from '@/lib/readingStorage'
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
@@ -130,6 +142,12 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const [deckError, setDeckError] = useState('')
   const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null)
   const deckFileInputId = useId()
+  const [articleFileName, setArticleFileName] = useState('')
+  const [articleRawContent, setArticleRawContent] = useState('')
+  const [articleError, setArticleError] = useState('')
+  const [lexiconVersion, setLexiconVersion] = useState(0)
+  const [articleEnrichProgress, setArticleEnrichProgress] = useState<{ done: number; total: number } | null>(null)
+  const articleFileInputId = useId()
 
   const aiConfig = useAiAssistantStore((s) => s.aiConfig)
   const isAiConfigured = aiConfig.enabled !== false && Boolean(aiConfig.apiKey?.trim())
@@ -138,12 +156,26 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
   const storageMeta = OBJECT_STORAGE_PROVIDER_META[storageConfig.provider]
   const setSettingsModalOpen = useWorkspaceStore((s) => s.setSettingsModalOpen)
 
-  // 组件卸载时中止未完成的上传
+  // 组件挂载时预热离线词典（完成后刷新解析结果以提升本地音标命中率）；卸载时中止未完成的上传
   useEffect(() => {
+    let cancelled = false
+    dictionaryLoader.ensureLexiconIndex().then(() => {
+      if (!cancelled) {
+        setLexiconVersion((v) => v + 1)
+      }
+    })
     return () => {
+      cancelled = true
       uploadAbortRef.current?.abort()
     }
   }, [])
+
+  const parsedArticle: ParsedReadingImportResult | null = useMemo(() => {
+    void lexiconVersion
+    if (!articleRawContent.trim()) return null
+    const parsed = parseReadingImportContent(articleRawContent)
+    return parsed.totalSentences > 0 ? parsed : null
+  }, [articleRawContent, lexiconVersion])
 
   const startUploadFile = async (file: File) => {
     uploadAbortRef.current?.abort()
@@ -242,6 +274,38 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
     setDeckError('')
   }
 
+  const handleArticleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setArticleError('')
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const content = typeof event.target?.result === 'string' ? event.target.result : ''
+      const parsed = parseReadingImportContent(content)
+      if (parsed.totalSentences === 0) {
+        setArticleRawContent('')
+        setArticleFileName('')
+        setArticleError('未在文章文件中检测到有效句子，请检查内容格式（支持纯英文或「英文 | 中文」）')
+        return
+      }
+      setArticleRawContent(content)
+      setArticleFileName(file.name)
+      if (!title.trim()) {
+        const stripped = file.name.replace(/\.[^.]+$/, '').trim()
+        if (stripped) setTitle(stripped)
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  const handleClearArticle = () => {
+    setArticleRawContent('')
+    setArticleFileName('')
+    setArticleError('')
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isSaving || uploadProgress !== null) return
@@ -285,6 +349,11 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
       return
     }
 
+    if (articleError) {
+      setError('请先修正或移除格式有误的阅读文章文件')
+      return
+    }
+
     const finalScenario = category === 'dialogue' ? (customScenario.trim() || scenario) : ''
     if (category === 'dialogue' && !finalScenario) {
       setError('请选择或输入所属场景分类')
@@ -298,6 +367,7 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
     setError('')
 
     let createdBookId: string | undefined
+    let createdArticleId: string | undefined
     try {
       // 若上传了配套句库 JSON：不完整句子按需 AI 补全，完整 JSON 直接入库
       if (parsedDeck && parsedDeck.sentences.length > 0) {
@@ -351,6 +421,40 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
         createdBookId = bookId
       }
 
+      // 若单独上传了配套阅读文章：按需 AI 补全缺失译文/生词音标后入库并关联
+      if (parsedArticle && parsedArticle.totalSentences > 0) {
+        let finalParagraphs = parsedArticle.paragraphs
+        if (parsedArticle.incompleteCount > 0) {
+          const enriched = await enrichReadingArticleWithAi(parsedArticle, (progress) =>
+            setArticleEnrichProgress(progress)
+          )
+          finalParagraphs = enriched.paragraphs
+          setArticleEnrichProgress(null)
+        }
+
+        const articleId = `radio_article_${now}_${Math.random().toString(36).slice(2, 6)}`
+        const newArticle: ReadingArticle = {
+          id: articleId,
+          ...(owner !== undefined ? { accountId: owner } : {}),
+          title: title.trim(),
+          paragraphs: finalParagraphs,
+          isCustom: true,
+          createdAt: now,
+          updatedAt: now,
+          paragraphsLoaded: true,
+        }
+
+        const articleSaved = await saveCustomReadingArticle(newArticle)
+        if (!articleSaved) {
+          if (createdBookId) {
+            await useTranslateStore.getState().deleteCustomBook(createdBookId)
+          }
+          setError('配套阅读文章保存失败，请稍后重试')
+          return
+        }
+        createdArticleId = articleId
+      }
+
       const newItem: RadioItem = {
         id: `custom_${now}_${Math.random().toString(36).substring(2, 6)}`,
         ...(owner !== undefined ? { accountId: owner } : {}),
@@ -361,22 +465,37 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
         duration,
         scenario: finalScenario,
         ...(createdBookId ? { translationBookId: createdBookId } : {}),
+        ...(createdArticleId ? { readingArticleId: createdArticleId } : {}),
         createdAt: now,
         playCount: 0,
       }
 
       const saved = await onAddItem(newItem)
       if (!saved) {
-        // 视频保存失败时回滚已创建的配套句库，避免产生孤立句库
+        // 视频保存失败时回滚已创建的配套句库与文章，避免产生孤立数据
         if (createdBookId) {
           await useTranslateStore.getState().deleteCustomBook(createdBookId)
+        }
+        if (createdArticleId) {
+          await deleteCustomReadingArticle(createdArticleId)
         }
         setError('保存失败，请稍后重试')
         return
       }
       onClose()
+    } catch (err) {
+      // 任意步骤抛出异常时，回滚已创建的配套句库与文章，避免残留孤立数据
+      if (createdBookId) {
+        await useTranslateStore.getState().deleteCustomBook(createdBookId).catch(() => {})
+      }
+      if (createdArticleId) {
+        await deleteCustomReadingArticle(createdArticleId).catch(() => {})
+      }
+      console.warn('[radio] failed to save item with attachments:', err)
+      setError(err instanceof Error ? err.message : '保存失败，请稍后重试')
     } finally {
       setEnrichProgress(null)
+      setArticleEnrichProgress(null)
       setIsSaving(false)
     }
   }
@@ -785,6 +904,100 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
             )}
           </div>
 
+          {/* 配套阅读文章（可选 · 仅单独上传文本文件，不上传则不关联） */}
+          <div className="pt-3 border-t border-border/60">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-foreground">
+                配套阅读文章 <span className="text-muted-foreground font-normal">（可选 · TXT / MD）</span>
+              </label>
+              {parsedArticle && (
+                <button
+                  type="button"
+                  onClick={handleClearArticle}
+                  disabled={isSaving}
+                  className="text-xs text-muted-foreground hover:text-destructive transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  移除文件
+                </button>
+              )}
+            </div>
+
+            <input
+              id={articleFileInputId}
+              type="file"
+              accept=".txt,.md,text/plain,text/markdown"
+              onChange={handleArticleFileChange}
+              disabled={isSaving}
+              className="hidden"
+            />
+
+            {!parsedArticle ? (
+              <label
+                htmlFor={articleFileInputId}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/60 bg-card/50 hover:bg-card transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <FileText className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-foreground truncate">
+                      点击选择文章文本文件（支持纯英文或「英文 | 中文」）
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      上传后自动生成双语阅读文章并与该视频关联，播放页可直接「去读文章」；不选则不关联
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted text-xs text-foreground font-medium">
+                  <Upload className="size-3" />
+                  <span>选择</span>
+                </span>
+              </label>
+            ) : (
+              <div className="p-3 rounded-xl border border-primary/30 bg-primary/[0.06] space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="size-4 text-primary shrink-0" />
+                    <span className="text-xs font-medium text-foreground truncate">{articleFileName}</span>
+                    <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono">
+                      {parsedArticle.paragraphs.length} 段 · {parsedArticle.totalSentences} 句
+                    </span>
+                  </div>
+                  <label
+                    htmlFor={articleFileInputId}
+                    className="shrink-0 text-[11px] text-primary hover:underline cursor-pointer"
+                  >
+                    重新选择
+                  </label>
+                </div>
+
+                {parsedArticle.incompleteCount === 0 ? (
+                  <p className="text-[11px] text-emerald-500 flex items-center gap-1">
+                    <Check className="size-3 shrink-0" />
+                    <span>音标与中文译文均已完备，保存时将直接入库（无需 AI 处理）</span>
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-amber-500 flex items-center gap-1">
+                    <Sparkles className="size-3 shrink-0" />
+                    <span>
+                      {isAiConfigured
+                        ? `其中 ${parsedArticle.incompleteCount} 句缺少中文译文或生词音标，保存时将自动调用 AI 补全`
+                        : `其中 ${parsedArticle.incompleteCount} 句缺少中文译文或生词音标（未配置 AI，将按现有内容直接入库）`}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {articleError && (
+              <p className="mt-1.5 text-xs text-destructive flex items-center gap-1.5">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>{articleError}</span>
+              </p>
+            )}
+          </div>
+
           {/* 场景分类：仅「场景对话」可填；放最底部以 invisible 占位，切换 Tab 既无中间空洞也不改变弹框高度 */}
           <div
             className={category === 'dialogue' ? undefined : 'invisible pointer-events-none'}
@@ -857,7 +1070,9 @@ function RadioUploadDialog({ defaultCategory, onClose, onAddItem }: RadioUploadD
                 <span>
                   {enrichProgress
                     ? `AI 补全句库 (${enrichProgress.done}/${enrichProgress.total})…`
-                    : '保存中…'}
+                    : articleEnrichProgress
+                      ? `AI 补全文章 (${articleEnrichProgress.done}/${articleEnrichProgress.total})…`
+                      : '保存中…'}
                 </span>
               </>
             ) : (

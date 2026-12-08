@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useCallback, useEffect, useState, useMemo, useRef, useSyncExternalStore } from 'react'
+import React, { Suspense, useCallback, useEffect, useState, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import {
   type ReadingArticle,
@@ -16,28 +17,43 @@ import { isCloudMode, subscribeCloudMode } from '@/core/cloud/config'
 import { reportCloudError } from '@/core/cloud/notices'
 import { subscribeCloudRefresh } from '@/core/cloud/realtime'
 import { getRepositories } from '@/db/repository'
+import {
+  loadLocalCustomReadingArticles,
+  saveLocalCustomReadingArticles,
+} from '@/lib/readingStorage'
 
 type ReadingScopeFilter = 'all' | 'personal' | 'shared' | 'sample'
-
-const STORAGE_KEY = 'lingualoop_reading_articles_v1'
 
 function loadInitialArticles(): ReadingArticle[] {
   // 云模式下本地存的是本地模式那份文章，不能先展示出来，等云端列表返回
   if (typeof window === 'undefined' || isCloudMode()) return DEFAULT_READING_ARTICLES
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved)
-      if (Array.isArray(parsed)) {
-        // 只保留用户自定义文章，固定示例始终以代码里的 DEFAULT_READING_ARTICLES 为准
-        const customOnly = (parsed as ReadingArticle[]).filter((a) => Boolean(a?.isCustom))
-        return [...customOnly, ...DEFAULT_READING_ARTICLES]
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_READING_ARTICLES
+  const customOnly = loadLocalCustomReadingArticles()
+  return customOnly.length > 0 ? [...customOnly, ...DEFAULT_READING_ARTICLES] : DEFAULT_READING_ARTICLES
+}
+
+/**
+ * 处理 `/reading?article=<文章 id>`（如听力播放页的「去读文章」）：直接进入该文章阅读视图。
+ */
+function LinkedArticleOpener({
+  ready,
+  onOpen,
+}: {
+  ready: boolean
+  onOpen: (articleId: string) => void | Promise<void>
+}) {
+  const linkedArticleId = useSearchParams().get('article')
+  const handledRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!linkedArticleId || !ready) return
+    if (handledRef.current === linkedArticleId) return
+    handledRef.current = linkedArticleId
+    void Promise.resolve(onOpen(linkedArticleId)).finally(() => {
+      window.history.replaceState(null, '', window.location.pathname)
+    })
+  }, [linkedArticleId, ready, onOpen])
+
+  return null
 }
 
 export default function ReadingPage() {
@@ -151,14 +167,39 @@ export default function ReadingPage() {
   }, [])
 
   const saveLocalArticles = (nextList: ReadingArticle[]) => {
-    try {
-      // 本地只持久化自定义文章，固定示例由代码提供
-      const customOnly = nextList.filter((article) => Boolean(article.isCustom))
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(customOnly))
-    } catch {
-      // ignore storage errors
-    }
+    saveLocalCustomReadingArticles(nextList)
   }
+
+  // 从外部链接（如听力播放页「去读文章」）直接打开指定文章
+  const handleOpenLinkedArticle = useCallback(
+    async (articleId: string) => {
+      const existing = articles.find((a) => a.id === articleId)
+      if (existing) {
+        setCurrentId(existing.id)
+        setActiveTab('reader')
+        setActionError(null)
+        ensureArticleBodyLoaded(existing)
+        return
+      }
+      if (!isCloudMode()) return
+      try {
+        const remoteArticle = await getRepositories().reading.getArticle(articleId)
+        if (!remoteArticle) return
+        setArticles((prev) =>
+          prev.some((item) => item.id === remoteArticle.id)
+            ? prev.map((item) => (item.id === remoteArticle.id ? remoteArticle : item))
+            : [remoteArticle, ...prev]
+        )
+        setCurrentId(remoteArticle.id)
+        setActiveTab('reader')
+        setActionError(null)
+      } catch (error) {
+        console.warn('[reading] failed to open linked article:', error)
+        reportCloudError(error, '读取关联文章')
+      }
+    },
+    [articles, ensureArticleBodyLoaded]
+  )
 
   const cloudWritable = !isCloudMode() || (!isCloudLoading && !loadError)
 
@@ -284,6 +325,9 @@ export default function ReadingPage() {
 
   return (
     <div className="reading-page flex-1 min-h-full w-full flex flex-col bg-background text-foreground animate-fadeIn pb-20">
+      <Suspense fallback={null}>
+        <LinkedArticleOpener ready={!isCloudLoading} onOpen={handleOpenLinkedArticle} />
+      </Suspense>
       <div className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-10 pt-6 space-y-5">
         {/* 顶部标题、搜索与上传入口 */}
         <ReadingHeader
