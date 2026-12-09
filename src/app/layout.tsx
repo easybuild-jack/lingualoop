@@ -18,13 +18,18 @@ import { AiFloatingTrigger } from '@/components/ai/AiFloatingTrigger'
 import { SpeakingWindow } from '@/components/speaking/SpeakingWindow'
 import { QuickLookupSpotlight } from '@/components/dictionary/QuickLookupSpotlight'
 import {
+  DEFAULT_OG_IMAGES,
   HOME_DESCRIPTION,
   HOME_TITLE,
+  OG_IMAGE_URL,
   SITE_BRAND,
   SITE_KEYWORDS,
   SITE_NAME,
   SITE_URL,
+  buildVerificationMetadata,
 } from '@/lib/seo'
+
+const verification = buildVerificationMetadata()
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -43,12 +48,15 @@ export const metadata: Metadata = {
     url: '/',
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
+    images: [OG_IMAGE_URL],
   },
+  ...(verification ? { verification } : {}),
   robots: {
     index: true,
     follow: true,

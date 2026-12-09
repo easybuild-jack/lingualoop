@@ -245,12 +245,7 @@ export function HomeLandingView() {
                 <span>源码公开 · 私人订制英语学习闭环</span>
               </motion.div>
 
-              <motion.h1
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.08 }}
-                className="mt-6 text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.15] text-foreground"
-              >
+              <h1 className="mt-6 text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.15] text-foreground">
                 从第一个音标，
                 <br />
                 到第一场
@@ -266,18 +261,13 @@ export function HomeLandingView() {
                   </svg>
                 </span>
                 对话。
-              </motion.h1>
+              </h1>
 
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.16 }}
-                className="mt-6 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl"
-              >
-                LinguaLoop 把发音、词汇、语法、听力、阅读、写作和 AI 口语串成
+              <p className="mt-6 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
+                林瓜鲁普（LinguaLoop）把发音、词汇、语法、听力、阅读、写作和 AI 口语串成
                 <span className="text-foreground">一条完整的学习闭环</span>
                 ——听得懂、说得出、读得顺、写得对。
-              </motion.p>
+              </p>
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
