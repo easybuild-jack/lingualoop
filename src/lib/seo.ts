@@ -3,6 +3,11 @@ import type { Metadata, MetadataRoute } from 'next'
 /** 规范域名：部署时可用 NEXT_PUBLIC_SITE_URL 覆盖，不带结尾斜杠 */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.lingualoop.com.cn').replace(/\/+$/, '')
 
+/** 稳定的站点内容最后更新日期，避免 sitemap 每次请求都返回 new Date() 导致搜索引擎忽略 lastmod */
+export const SITE_LAST_MODIFIED = new Date(process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED || '2026-12-09T00:00:00Z')
+
+export const OG_IMAGE_URL = '/opengraph-image'
+
 export const SITE_NAME = 'LinguaLoop'
 /** 唯一的正式中文名；别名只用于 keywords 与 JSON-LD alternateName，不进标题 */
 export const SITE_NAME_ZH = '林瓜鲁普'
@@ -124,6 +129,31 @@ export function absoluteUrl(path: string): string {
   return path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`
 }
 
+/** 社交分享默认 1200×630 预览图 */
+export const DEFAULT_OG_IMAGES = [
+  {
+    url: OG_IMAGE_URL,
+    width: 1200,
+    height: 630,
+    alt: HOME_TITLE,
+  },
+]
+
+/** 站长平台验证配置（通过环境变量按需注入，未配置时不输出空标签） */
+export function buildVerificationMetadata(): Metadata['verification'] | undefined {
+  const google = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim()
+  const bing = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim()
+  const baidu = process.env.NEXT_PUBLIC_BAIDU_SITE_VERIFICATION?.trim()
+  const other: Record<string, string> = {}
+  if (bing) other['msvalidate.01'] = bing
+  if (baidu) other['baidu-site-verification'] = baidu
+  if (!google && Object.keys(other).length === 0) return undefined
+  return {
+    ...(google ? { google } : {}),
+    ...(Object.keys(other).length > 0 ? { other } : {}),
+  }
+}
+
 /** 各路由 layout 用：子级的 openGraph / twitter 会整体覆盖父级，所以这里给出完整字段 */
 export function buildPageMetadata(path: keyof typeof SEO_ROUTES): Metadata {
   const route = SEO_ROUTES[path]
@@ -140,11 +170,13 @@ export function buildPageMetadata(path: keyof typeof SEO_ROUTES): Metadata {
       url: path,
       title: fullTitle,
       description: route.description,
+      images: [{ url: OG_IMAGE_URL, width: 1200, height: 630, alt: fullTitle }],
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title: fullTitle,
       description: route.description,
+      images: [OG_IMAGE_URL],
     },
     ...(route.index ? {} : { robots: { index: false, follow: false } }),
   }
@@ -162,6 +194,20 @@ export function sitemapEntries(lastModified: Date): MetadataRoute.Sitemap {
         priority: route.priority ?? 0.7,
       })),
   ]
+}
+
+/** 面包屑结构化数据（用于内容型二级页面） */
+export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: absoluteUrl(item.path),
+    })),
+  }
 }
 
 /** 首页结构化数据：WebSite + SoftwareApplication */
