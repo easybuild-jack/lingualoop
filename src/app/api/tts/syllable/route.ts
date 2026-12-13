@@ -11,7 +11,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
   hashSyllableIpa,
+  isValidSyllableIpa,
   normalizeSyllableIpa,
+  VALID_SYLLABLE_TEXT_REGEX,
   type SyllableAccent,
 } from '@/lib/syllableAudio'
 import { getSyllableFromOss, putSyllableToOss } from '@/lib/storage/ossSyllableStorage'
@@ -22,9 +24,6 @@ const AZURE_VOICES: Record<SyllableAccent, { lang: string; voice: string }> = {
   uk: { lang: 'en-GB', voice: 'en-GB-SoniaNeural' },
   us: { lang: 'en-US', voice: 'en-US-JennyNeural' },
 }
-
-const MAX_IPA_LENGTH = 32
-const MAX_TEXT_LENGTH = 24
 
 /** 同进程并发去重，避免同一罕见音节同时触发多次 Azure 请求 */
 const inFlightSyntheses = new Map<string, Promise<Buffer>>()
@@ -91,13 +90,24 @@ function audioResponse(bytes: Buffer, cacheHit: 'disk' | 'oss' | 'azure') {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const rawIpa = searchParams.get('ipa') || ''
-  const rawAccent: SyllableAccent = searchParams.get('accent') === 'uk' ? 'uk' : 'us'
-  const rawText = (searchParams.get('text') || 'a').slice(0, MAX_TEXT_LENGTH)
+  const accentParam = searchParams.get('accent')
+  const rawAccent: SyllableAccent = accentParam === 'uk' ? 'uk' : 'us'
+  const rawText = (searchParams.get('text') || '').trim()
+
+  // 严格参数白名单过滤：拒绝非 us/uk、非标准英语 IPA 字符、超长文本或恶意注入
+  if (accentParam && accentParam !== 'us' && accentParam !== 'uk') {
+    return Response.json({ error: { message: '非法的口音参数，仅支持 us 或 uk' } }, { status: 400 })
+  }
 
   const ipa = normalizeSyllableIpa(rawIpa, rawAccent)
-  if (!ipa || ipa.length > MAX_IPA_LENGTH) {
-    return Response.json({ error: { message: '缺少或非法的音节 IPA 参数' } }, { status: 400 })
+  if (!isValidSyllableIpa(ipa)) {
+    return Response.json({ error: { message: '非法的音节 IPA 参数（仅允许 1~16 位标准英语 IPA 音素）' } }, { status: 400 })
   }
+
+  if (rawText && !VALID_SYLLABLE_TEXT_REGEX.test(rawText)) {
+    return Response.json({ error: { message: '非法的音节文本参数（仅允许 1~16 位英文字母）' } }, { status: 400 })
+  }
+  const safeText = rawText.toLowerCase() || 'a'
 
   const hash = hashSyllableIpa(ipa)
   const cacheDir = path.join(process.cwd(), 'public', 'sounds', 'syllables', rawAccent)
@@ -129,7 +139,7 @@ export async function GET(req: Request) {
     )
   }
 
-  // 4. 并发去重合成并回写 R2 + 本地磁盘
+  // 4. 并发去重合成并回写阿里云 OSS + 本地磁盘
   const flightKey = `${rawAccent}:${hash}`
   let task = inFlightSyntheses.get(flightKey)
   if (!task) {
@@ -138,7 +148,7 @@ export async function GET(req: Request) {
       region,
       accent: rawAccent,
       ipa,
-      text: rawText.replace(/[^a-zA-Z]/g, '') || 'a',
+      text: safeText,
     })
       .then(async (buf) => {
         await Promise.allSettled([

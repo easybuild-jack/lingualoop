@@ -3,6 +3,7 @@ import type { KeySoundOption } from '@/types'
 import {
   getDynamicSyllableAudioUrl,
   getStaticSyllableAudioUrl,
+  isValidSyllableIpa,
   normalizeSyllableIpa,
   type SyllableAccent,
 } from '@/lib/syllableAudio'
@@ -122,6 +123,8 @@ class AudioEngine {
   private lastPronunciationKey = ''
   private lastPronunciationAt = 0
   private phoneticSoundCache: Map<string, HTMLAudioElement> = new Map()
+  /** 已加载成功的音节 Audio 内存缓存（LRU 上限 120 条，同会话内点读 0ms 瞬发） */
+  private syllableAudioCache: Map<string, HTMLAudioElement> = new Map()
   /** 已解析成功的音节音频 URL 缓存（key: accent:normalizedIpa -> 可直接播放的 url） */
   private resolvedSyllableUrlCache: Map<string, string> = new Map()
   /** 音节逐节连播序列号：每次新建/取消连播自增，用于安全打断旧序列 */
@@ -260,10 +263,7 @@ class AudioEngine {
     this.pendingPlayback = null
 
     // 快速切词时打断上一条，避免两个词的发音叠在一起
-    if (this.currentPronunciation) {
-      this.currentPronunciation.pause()
-      this.currentPronunciation.src = ''
-    }
+    this.stopCurrentPronunciation()
 
     const audio = new Audio(this.getPronunciationUrl(word, accent))
     audio.playbackRate = rate
@@ -286,22 +286,33 @@ class AudioEngine {
     this.pendingPlayback = null
     this.isWaitingForGesture = false
     this.lastPronunciationKey = ''
-    if (this.currentPronunciation) {
-      this.currentPronunciation.pause()
-      this.currentPronunciation.src = ''
-    }
+    this.stopCurrentPronunciation()
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()
+    }
+  }
+
+  /** 安全停止当前正在播放的音频：若属于音节内存缓存则只暂停不清空 src，避免破坏复用 */
+  private stopCurrentPronunciation(except?: HTMLAudioElement) {
+    const cur = this.currentPronunciation
+    if (!cur || cur === except) return
+    cur.pause()
+    let isCachedSyllable = false
+    for (const cached of this.syllableAudioCache.values()) {
+      if (cached === cur) {
+        isCachedSyllable = true
+        break
+      }
+    }
+    if (!isCachedSyllable) {
+      cur.src = ''
     }
   }
 
   /** 取消正在进行的逐音节拼读连播 */
   public cancelSyllablePlayback() {
     this.syllableSequenceToken++
-    if (this.currentPronunciation) {
-      this.currentPronunciation.pause()
-      this.currentPronunciation.src = ''
-    }
+    this.stopCurrentPronunciation()
   }
 
   /** 播放已准备好的 Audio 实例并等待播完（或失败），支持通过 token 中途打断 */
@@ -314,12 +325,13 @@ class AudioEngine {
       return Promise.resolve(false)
     }
 
-    if (this.currentPronunciation && this.currentPronunciation !== audio) {
-      this.currentPronunciation.pause()
-      this.currentPronunciation.src = ''
-    }
+    this.stopCurrentPronunciation(audio)
 
-    audio.currentTime = 0
+    try {
+      audio.currentTime = 0
+    } catch {
+      // 部分浏览器在元数据尚未就绪时重置 currentTime 会抛 InvalidStateError，忽略即可
+    }
     audio.playbackRate = rate
     this.currentPronunciation = audio
 
@@ -340,19 +352,24 @@ class AudioEngine {
     })
   }
 
-  /** 播放单个 URL 并等待播完（或失败），支持通过 token 中途打断 */
-  private playAudioUrlOnce(url: string, token: number, rate: number = 1.0): Promise<boolean> {
-    if (typeof window === 'undefined' || token !== this.syllableSequenceToken) {
-      return Promise.resolve(false)
+  /** 将成功播放过的音节 Audio 写入内存缓存（超过上限淘汰最早条目） */
+  private cacheSyllableAudio(cacheKey: string, audio: HTMLAudioElement, url: string) {
+    this.resolvedSyllableUrlCache.set(cacheKey, url)
+    if (this.syllableAudioCache.has(cacheKey)) {
+      this.syllableAudioCache.delete(cacheKey)
+    } else if (this.syllableAudioCache.size >= 120) {
+      const oldestKey = this.syllableAudioCache.keys().next().value
+      if (oldestKey) this.syllableAudioCache.delete(oldestKey)
     }
-    const audio = new Audio(url)
-    return this.playAudioElementOnce(audio, token, rate)
+    this.syllableAudioCache.set(cacheKey, audio)
   }
 
   /**
-   * 播放单个音节的 IPA 发音：
-   * 1. 优先命中静态/预生成音节音频池（0 延迟）；
-   * 2. 若未命中（404），自动回退到 /api/tts/syllable（Azure 按需合成并持久化缓存）。
+   * 播放单个音节的 IPA 发音（严格过滤非法字符，遵循：本地内存缓存 → OSS/静态 → 接口合成 → 缓存）：
+   * 0. 先过 IPA 白名单正则校验，非法字符直接拦截不发任何请求；
+   * 1. 优先命中内存 Audio 缓存或预加载实例（0ms 瞬发）；
+   * 2. 未命中则请求 OSS（或本地静态池）；
+   * 3. 仍未命中（404）才请求 /api/tts/syllable（服务端合成并自动回写 OSS 永久缓存）。
    */
   public async playSyllableIpa(
     ipa: string,
@@ -365,40 +382,49 @@ class AudioEngine {
 
     const token = externalToken ?? ++this.syllableSequenceToken
     const normalized = normalizeSyllableIpa(ipa, accent)
-    if (!normalized) return false
+    if (!isValidSyllableIpa(normalized)) return false
 
     const cacheKey = `${accent}:${normalized}`
     const staticUrl = getStaticSyllableAudioUrl(normalized, accent)
 
-    // 优先直接使用已预加载完成的 Audio 实例，消除节间网络等待
+    // 1. 优先命中同会话内存 Audio 缓存（0ms 瞬发，不发网络请求）
+    const memAudio = this.syllableAudioCache.get(cacheKey)
+    if (memAudio && !memAudio.error) {
+      const ok = await this.playAudioElementOnce(memAudio, token)
+      if (ok) return true
+      if (token !== this.syllableSequenceToken) return false
+      this.syllableAudioCache.delete(cacheKey)
+      this.resolvedSyllableUrlCache.delete(cacheKey)
+    }
+
+    // 2. 其次使用本次连播已预加载好的静态/OSS Audio 实例
     if (preloadedAudio && !preloadedAudio.error) {
       const ok = await this.playAudioElementOnce(preloadedAudio, token)
       if (ok) {
-        if (staticUrl) this.resolvedSyllableUrlCache.set(cacheKey, staticUrl)
+        if (staticUrl) this.cacheSyllableAudio(cacheKey, preloadedAudio, staticUrl)
         return true
       }
       if (token !== this.syllableSequenceToken) return false
     }
 
-    const cachedUrl = this.resolvedSyllableUrlCache.get(cacheKey)
-    if (cachedUrl && cachedUrl !== preloadedAudio?.src) {
-      return this.playAudioUrlOnce(cachedUrl, token)
-    }
-
+    // 3. 若未预加载，则请求 OSS（或本地静态池）
     if (staticUrl && !preloadedAudio) {
-      const ok = await this.playAudioUrlOnce(staticUrl, token)
+      const audio = new Audio(staticUrl)
+      const ok = await this.playAudioElementOnce(audio, token)
       if (ok) {
-        this.resolvedSyllableUrlCache.set(cacheKey, staticUrl)
+        this.cacheSyllableAudio(cacheKey, audio, staticUrl)
         return true
       }
       if (token !== this.syllableSequenceToken) return false
     }
 
+    // 4. OSS/静态未命中，兜底请求服务端合成接口（服务端合成并回写 OSS）
     const dynamicUrl = getDynamicSyllableAudioUrl(normalized, accent, text)
     if (!dynamicUrl) return false
-    const ok = await this.playAudioUrlOnce(dynamicUrl, token)
+    const dynamicAudio = new Audio(dynamicUrl)
+    const ok = await this.playAudioElementOnce(dynamicAudio, token)
     if (ok) {
-      this.resolvedSyllableUrlCache.set(cacheKey, staticUrl || dynamicUrl)
+      this.cacheSyllableAudio(cacheKey, dynamicAudio, dynamicUrl)
     }
     return ok
   }
@@ -424,10 +450,12 @@ class AudioEngine {
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
     onWholeWordBlendChange?.(false)
 
-    // 立刻并行预加载全部音节 + 整词音频（播第 1 节的同时，后续音节和整词已在后台下载解码完成）
+    // 立刻并行预加载全部音节 + 整词音频（已命中内存缓存的跳过重复下载）
     const preloadedSyllables = syllablePhones.map((ipa) => {
       const normalized = normalizeSyllableIpa(ipa, accent)
+      if (!isValidSyllableIpa(normalized)) return null
       const cacheKey = `${accent}:${normalized}`
+      if (this.syllableAudioCache.has(cacheKey)) return null
       const url = this.resolvedSyllableUrlCache.get(cacheKey) || getStaticSyllableAudioUrl(normalized, accent)
       if (!url) return null
       const audio = new Audio(url)

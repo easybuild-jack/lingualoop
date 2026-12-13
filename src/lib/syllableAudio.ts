@@ -66,10 +66,24 @@ export function hashSyllableIpa(normalizedIpa: string): string {
   return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
 }
 
-/** 静态音节音频 URL（优先支持环境变量配置 CDN/OSS 基础路径，否则走本地 public/sounds/syllables） */
+/**
+ * 合法的单个英语音节 IPA 白名单正则（规范化后长度 1~16）：
+ * 仅允许标准英语 IPA 音素符号，拦截中文、数字、空格、标点、长句或恶意注入字符。
+ */
+export const VALID_SYLLABLE_IPA_REGEX = /^[a-zæðŋɑɒɔəɚɛɜɝɡɪɫɹɾʃʊʌʒθʔː̩̬ᵻᵊ]{1,16}$/
+
+/** 合法的音节拼写文本正则（仅纯英文字母 1~16 位） */
+export const VALID_SYLLABLE_TEXT_REGEX = /^[a-zA-Z]{1,16}$/
+
+/** 校验规范化后的音节 IPA 是否合法 */
+export function isValidSyllableIpa(normalizedIpa: string): boolean {
+  return VALID_SYLLABLE_IPA_REGEX.test(normalizedIpa)
+}
+
+/** 静态音节音频 URL（优先支持环境变量配置 OSS/CDN 基础路径，否则走本地 public/sounds/syllables） */
 export function getStaticSyllableAudioUrl(rawIpa: string, accent: SyllableAccent): string | null {
   const normalized = normalizeSyllableIpa(rawIpa, accent)
-  if (!normalized) return null
+  if (!isValidSyllableIpa(normalized)) return null
   const hash = hashSyllableIpa(normalized)
   const base = (process.env.NEXT_PUBLIC_SYLLABLE_AUDIO_BASE_URL || '/sounds/syllables').replace(/\/+$/, '')
   return `${base}/${accent}/${hash}.mp3`
@@ -82,13 +96,14 @@ export function getDynamicSyllableAudioUrl(
   text?: string
 ): string | null {
   const normalized = normalizeSyllableIpa(rawIpa, accent)
-  if (!normalized) return null
+  if (!isValidSyllableIpa(normalized)) return null
   const params = new URLSearchParams({
     ipa: normalized,
     accent,
   })
-  if (text?.trim()) {
-    params.set('text', text.trim().toLowerCase())
+  const cleanText = text?.trim().toLowerCase() || ''
+  if (VALID_SYLLABLE_TEXT_REGEX.test(cleanText)) {
+    params.set('text', cleanText)
   }
   return `/api/tts/syllable?${params.toString()}`
 }

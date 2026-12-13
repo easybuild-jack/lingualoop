@@ -109,7 +109,7 @@ function MarkedSplitWord({
   }
 
   return (
-    <span className="relative inline-flex flex-nowrap items-center justify-center gap-2 sm:gap-2.5 overflow-hidden rounded-2xl">
+    <span className="relative inline-flex flex-nowrap items-center justify-center gap-2 sm:gap-2.5">
       {syllableGroups.map((group, sIdx) => {
         const isActive = activeSyllableIndex === sIdx
         const ipa = syllablePhones?.[sIdx]
@@ -154,11 +154,11 @@ function MarkedSplitWord({
         )
       })}
 
-      {/* 整词拼读合读时：一道流光光束从左到右横扫所有音节卡片 */}
+      {/* 整词拼读合读时：一道流光光束从左到右横扫所有音节卡片（独立 overflow-hidden 层，不裁切卡片外发光与缩放） */}
       {isBlendingWholeWord && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 syllable-blend-beam"
+          className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-2xl syllable-blend-beam"
         />
       )}
     </span>
