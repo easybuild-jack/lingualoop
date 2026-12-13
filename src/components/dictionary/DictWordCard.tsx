@@ -89,7 +89,7 @@ export function DictWordCard({
       className="pt-12 xl:pt-14 pb-2"
     >
       <div>
-        <WordHeadline word={word} isSplit={isSplit} />
+        <WordHeadline word={word} isSplit={isSplit} phoneticPreference={phoneticPreference} />
         <WordPhonetics word={word} phoneticPreference={phoneticPreference} />
         <div className="h-[64px] xl:h-[72px] shrink-0 flex items-center justify-center px-6 mt-2">
           <WordMeaning word={word} className="text-lg xl:text-xl text-gray-200" />

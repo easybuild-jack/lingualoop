@@ -507,14 +507,14 @@ function findCutPoints(word: string, nuclei: VowelNucleus[]): number[] {
  */
 export const KNOWN_SYLLABLE_OVERRIDES: Record<string, string[]> = {
   'orange': ['o', 'range'],
-  'discover': ['dis', 'cov', 'er'],
+  'discover': ['di', 'sco', 'ver'],
   'perspective': ['per', 'spec', 'tive'],
   'international': ['in', 'ter', 'na', 'tion', 'al'],
-  'developer': ['de', 'vel', 'op', 'er'],
-  'education': ['ed', 'u', 'ca', 'tion'],
+  'developer': ['de', 've', 'lo', 'per'],
+  'education': ['e', 'du', 'ca', 'tion'],
   'computer': ['com', 'pu', 'ter'],
   'algorithm': ['al', 'go', 'rithm'],
-  'vocabulary': ['vo', 'cab', 'u', 'lar', 'y'],
+  'vocabulary': ['vo', 'ca', 'bu', 'la', 'ry'],
   'application': ['ap', 'pli', 'ca', 'tion'],
   'javascript': ['java', 'script'],
   'kubernetes': ['ku', 'ber', 'ne', 'tes'],

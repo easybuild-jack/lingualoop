@@ -56,6 +56,8 @@ function mergeSectionWord(
     return {
       ...current,
       syllables: updated.syllables,
+      syllablePhonesUs: updated.syllablePhonesUs ?? current.syllablePhonesUs,
+      syllablePhonesUk: updated.syllablePhonesUk ?? current.syllablePhonesUk,
       silentIndices: updated.silentIndices,
       aiSections: { ...current.aiSections, ...updated.aiSections },
     }
@@ -139,6 +141,8 @@ async function generateSection(
       const converted = await dictionaryLoader.convertRawEntryToWordItem(raw)
       patch = {
         syllables: converted.syllables,
+        syllablePhonesUs: converted.syllablePhonesUs,
+        syllablePhonesUk: converted.syllablePhonesUk,
         silentIndices: converted.silentIndices,
       }
     } else if (section === 'examples') {

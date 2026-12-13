@@ -44,6 +44,7 @@ const GRAPHEME_PATTERNS: GraphemePattern[] = [
   { letters: 'au', kind: 'vowel-team' },
   { letters: 'aw', kind: 'vowel-team' },
   { letters: 'ea', kind: 'vowel-team' },
+  { letters: 'eau', kind: 'vowel-team' },
   { letters: 'ee', kind: 'vowel-team' },
   { letters: 'ew', kind: 'vowel-team' },
   { letters: 'ey', kind: 'vowel-team' },

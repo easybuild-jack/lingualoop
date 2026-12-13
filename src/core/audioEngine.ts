@@ -1,5 +1,11 @@
 import { Howl } from 'howler'
 import type { KeySoundOption } from '@/types'
+import {
+  getDynamicSyllableAudioUrl,
+  getStaticSyllableAudioUrl,
+  normalizeSyllableIpa,
+  type SyllableAccent,
+} from '@/lib/syllableAudio'
 
 /** 内置 12 种经典机械键盘轴体清单 */
 export const MECHANICAL_SWITCHES: KeySoundOption[] = [
@@ -116,6 +122,10 @@ class AudioEngine {
   private lastPronunciationKey = ''
   private lastPronunciationAt = 0
   private phoneticSoundCache: Map<string, HTMLAudioElement> = new Map()
+  /** 已解析成功的音节音频 URL 缓存（key: accent:normalizedIpa -> 可直接播放的 url） */
+  private resolvedSyllableUrlCache: Map<string, string> = new Map()
+  /** 音节逐节连播序列号：每次新建/取消连播自增，用于安全打断旧序列 */
+  private syllableSequenceToken = 0
   /** 被自动播放策略拦下的那次请求，挂在这里等第一次用户手势 */
   private pendingPlayback: { word: string; accent: 'us' | 'uk'; rate: number; at: number } | null = null
   private isWaitingForGesture = false
@@ -245,7 +255,8 @@ class AudioEngine {
     this.lastPronunciationKey = key
     this.lastPronunciationAt = now
 
-    // 发起新词发音时，废弃之前的挂起发音，避免旧词在后续手势中误播
+    // 发起新词发音时，废弃之前的挂起发音与音节连播，避免叠音
+    this.syllableSequenceToken++
     this.pendingPlayback = null
 
     // 快速切词时打断上一条，避免两个词的发音叠在一起
@@ -271,6 +282,7 @@ class AudioEngine {
    * 取消之前因自动播放受限而挂起的播放任务（例如切单元、切词时不再补播旧词）
    */
   public cancelPendingPlayback() {
+    this.syllableSequenceToken++
     this.pendingPlayback = null
     this.isWaitingForGesture = false
     this.lastPronunciationKey = ''
@@ -280,6 +292,127 @@ class AudioEngine {
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()
+    }
+  }
+
+  /** 取消正在进行的逐音节拼读连播 */
+  public cancelSyllablePlayback() {
+    this.syllableSequenceToken++
+    if (this.currentPronunciation) {
+      this.currentPronunciation.pause()
+      this.currentPronunciation.src = ''
+    }
+  }
+
+  /** 播放单个 URL 并等待播完（或失败），支持通过 token 中途打断 */
+  private playAudioUrlOnce(url: string, token: number, rate: number = 1.0): Promise<boolean> {
+    if (typeof window === 'undefined' || token !== this.syllableSequenceToken) {
+      return Promise.resolve(false)
+    }
+
+    if (this.currentPronunciation) {
+      this.currentPronunciation.pause()
+      this.currentPronunciation.src = ''
+    }
+
+    const audio = new Audio(url)
+    audio.playbackRate = rate
+    this.currentPronunciation = audio
+
+    return new Promise<boolean>((resolve) => {
+      let settled = false
+      const done = (ok: boolean) => {
+        if (settled) return
+        settled = true
+        clearTimeout(guardTimer)
+        resolve(ok)
+      }
+      const guardTimer = setTimeout(() => done(false), 3500)
+
+      audio.addEventListener('ended', () => done(true), { once: true })
+      audio.addEventListener('error', () => done(false), { once: true })
+
+      audio.play().catch(() => done(false))
+    })
+  }
+
+  /**
+   * 播放单个音节的 IPA 发音：
+   * 1. 优先命中静态/预生成音节音频池（0 延迟）；
+   * 2. 若未命中（404），自动回退到 /api/tts/syllable（Azure 按需合成并持久化缓存）。
+   */
+  public async playSyllableIpa(
+    ipa: string,
+    accent: SyllableAccent = 'us',
+    text?: string,
+    externalToken?: number
+  ): Promise<boolean> {
+    if (typeof window === 'undefined' || !ipa?.trim()) return false
+
+    const token = externalToken ?? ++this.syllableSequenceToken
+    const normalized = normalizeSyllableIpa(ipa, accent)
+    if (!normalized) return false
+
+    const cacheKey = `${accent}:${normalized}`
+    const cachedUrl = this.resolvedSyllableUrlCache.get(cacheKey)
+    if (cachedUrl) {
+      return this.playAudioUrlOnce(cachedUrl, token)
+    }
+
+    const staticUrl = getStaticSyllableAudioUrl(normalized, accent)
+    if (staticUrl) {
+      const ok = await this.playAudioUrlOnce(staticUrl, token)
+      if (ok) {
+        this.resolvedSyllableUrlCache.set(cacheKey, staticUrl)
+        return true
+      }
+      if (token !== this.syllableSequenceToken) return false
+    }
+
+    const dynamicUrl = getDynamicSyllableAudioUrl(normalized, accent, text)
+    if (!dynamicUrl) return false
+    const ok = await this.playAudioUrlOnce(dynamicUrl, token)
+    if (ok) {
+      // 服务端合成后已写入静态路径，后续可直接命中静态文件（或动态强缓存）
+      this.resolvedSyllableUrlCache.set(cacheKey, staticUrl || dynamicUrl)
+    }
+    return ok
+  }
+
+  /**
+   * 录屏同款自然拼读连播：
+   * 依次高亮并播放每个音节（带短暂停顿）→ 高亮熄灭 → 播放完整单词真人发音。
+   */
+  public async playSyllableBlend(params: {
+    word: string
+    syllables: string[]
+    syllablePhones: string[]
+    accent: SyllableAccent
+    onActiveIndexChange?: (index: number | null) => void
+  }): Promise<void> {
+    if (typeof window === 'undefined') return
+    const { word, syllables, syllablePhones, accent, onActiveIndexChange } = params
+    if (syllables.length < 2 || syllablePhones.length !== syllables.length) return
+
+    const token = ++this.syllableSequenceToken
+    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+    try {
+      for (let i = 0; i < syllables.length; i++) {
+        if (token !== this.syllableSequenceToken) return
+        onActiveIndexChange?.(i)
+        await this.playSyllableIpa(syllablePhones[i], accent, syllables[i], token)
+        if (token !== this.syllableSequenceToken) return
+        await sleep(i < syllables.length - 1 ? 220 : 320)
+      }
+
+      if (token !== this.syllableSequenceToken) return
+      onActiveIndexChange?.(null)
+      await this.playPronunciationOnce(word, accent, 1.0)
+    } finally {
+      if (token === this.syllableSequenceToken) {
+        onActiveIndexChange?.(null)
+      }
     }
   }
 

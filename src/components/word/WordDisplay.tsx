@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import type { WordItem } from '@/types'
 import { splitIntoMorphemes, resolveSyllables } from '@/lib/syllables'
 import { splitIntoGraphemes, type GraphemeKind, type GraphemeSegment } from '@/lib/graphemes'
+import { resolveSyllablePhones, type SyllableAccent } from '@/lib/syllableAudio'
 import { listPhonetics, formatMeaningText, mergePosList } from '@/lib/wordDisplay'
 import { getWordExamples, getWordEtymologyExtras } from '@/lib/wordExamples'
 import { audioEngine } from '@/core/audioEngine'
@@ -68,8 +69,20 @@ function MarkedWord({ word }: { word: WordItem }) {
   )
 }
 
-/** 按音节切分逐段渲染单词 */
-function MarkedSplitWord({ word, syllables }: { word: WordItem; syllables: string[] }) {
+/** 按音节切分逐段渲染单词：独立圆角音节卡 + 逐节高亮同步 + 单节点读 */
+function MarkedSplitWord({
+  word,
+  syllables,
+  syllablePhones,
+  activeSyllableIndex,
+  onSyllableClick,
+}: {
+  word: WordItem
+  syllables: string[]
+  syllablePhones: string[] | null
+  activeSyllableIndex: number | null
+  onSyllableClick: (index: number) => void
+}) {
   const allSegments = splitIntoGraphemes(word.name, syllables, word.silentIndices)
   let currentOffset = 0
   const syllableGroups: GraphemeSegment[][] = []
@@ -89,35 +102,135 @@ function MarkedSplitWord({ word, syllables }: { word: WordItem; syllables: strin
   }
 
   return (
-    <>
-      {syllableGroups.map((group, sIdx) => (
-        <React.Fragment key={sIdx}>
-          {sIdx > 0 && <span className="text-gray-500 select-none px-[0.08em]">·</span>}
-          <span
-            className="inline-block syllable-font-light select-none"
-            style={{ animationDelay: `${sIdx * 0.6}s` }}
+    <span className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+      {syllableGroups.map((group, sIdx) => {
+        const isActive = activeSyllableIndex === sIdx
+        const ipa = syllablePhones?.[sIdx]
+        return (
+          <button
+            key={sIdx}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSyllableClick(sIdx)
+            }}
+            title={ipa ? `点击朗读音节 /${ipa}/` : `点击朗读「${syllables[sIdx]}」`}
+            className={`inline-flex flex-col items-center justify-center rounded-2xl border-2 transition-all duration-200 cursor-pointer select-none leading-none ${
+              ipa ? 'px-3 sm:px-4 pt-1.5 pb-2 sm:pt-2 sm:pb-2.5' : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2'
+            } ${
+              isActive
+                ? 'border-accent bg-accent/12 shadow-[0_0_24px_rgba(254,188,46,0.24)] scale-[1.03]'
+                : 'border-transparent bg-muted/55 hover:bg-muted/85 hover:border-foreground/15'
+            }`}
           >
-            {group.map((segment, index) => (
-              <span key={index} className={segmentClass(group, index)}>
-                {segment.text}
+            <span className="inline-flex items-baseline leading-none">
+              {group.map((segment, index) => (
+                <span key={index} className={segmentClass(group, index)}>
+                  {segment.text}
+                </span>
+              ))}
+            </span>
+            {ipa && (
+              <span
+                className={`mt-1.5 font-serif text-xs sm:text-sm tracking-normal leading-none transition-colors ${
+                  isActive ? 'text-accent font-medium' : 'text-muted-foreground/85'
+                }`}
+              >
+                /{ipa}/
               </span>
-            ))}
-          </span>
-        </React.Fragment>
-      ))}
-    </>
+            )}
+          </button>
+        )
+      })}
+    </span>
   )
 }
 
-/** 衬线大字单词，按拼读规则着色，可切换音节切分 */
-export function WordHeadline({ word, isSplit }: { word: WordItem; isSplit: boolean }) {
+/** 衬线大字单词，按拼读规则着色，可切换音节切分并同步逐节自然拼读 */
+export function WordHeadline({
+  word,
+  isSplit,
+  phoneticPreference = 'us',
+}: {
+  word: WordItem
+  isSplit: boolean
+  phoneticPreference?: SyllableAccent
+}) {
+  const [activeSyllableIndex, setActiveSyllableIndex] = useState<number | null>(null)
+  const prevSplitRef = useRef(isSplit)
+  const prevWordIdRef = useRef(word.id)
+  const singleClickSeqRef = useRef(0)
+
+  const syllables = useMemo(() => resolveSyllables(word), [word])
+  const syllablePhones = useMemo(
+    () => resolveSyllablePhones(word, phoneticPreference, syllables),
+    [word, phoneticPreference, syllables]
+  )
+
+  useEffect(() => {
+    const wordChanged = prevWordIdRef.current !== word.id
+    const justEnteredSplit = isSplit && !prevSplitRef.current
+    prevSplitRef.current = isSplit
+    prevWordIdRef.current = word.id
+
+    if (!isSplit || wordChanged) {
+      audioEngine.cancelSyllablePlayback()
+      setActiveSyllableIndex(null)
+    }
+
+    // 点击「音节」按钮进入切分态时，自动执行：逐节高亮读 → 整词合读
+    if (justEnteredSplit && syllablePhones && syllables.length >= 2) {
+      void audioEngine.playSyllableBlend({
+        word: word.name,
+        syllables,
+        syllablePhones,
+        accent: phoneticPreference,
+        onActiveIndexChange: setActiveSyllableIndex,
+      })
+    }
+  }, [isSplit, word.id, word.name, syllables, syllablePhones, phoneticPreference])
+
+  useEffect(() => {
+    return () => {
+      audioEngine.cancelSyllablePlayback()
+    }
+  }, [])
+
+  const handleSyllableClick = (index: number) => {
+    const seq = ++singleClickSeqRef.current
+    const ipa = syllablePhones?.[index]
+    if (!ipa) {
+      // 无音节 IPA 数据时优雅降级为整词慢速清晰朗读，绝不乱读裸片段
+      setActiveSyllableIndex(index)
+      void audioEngine.playPronunciationOnce(word.name, phoneticPreference, 0.8).finally(() => {
+        if (singleClickSeqRef.current === seq) setActiveSyllableIndex(null)
+      })
+      return
+    }
+
+    setActiveSyllableIndex(index)
+    void audioEngine
+      .playSyllableIpa(ipa, phoneticPreference, syllables[index])
+      .finally(() => {
+        if (singleClickSeqRef.current === seq) {
+          setActiveSyllableIndex(null)
+        }
+      })
+  }
+
   return (
-    <div className="h-20 sm:h-24 xl:h-28 2xl:h-30 flex items-center justify-center">
+    <div className="min-h-20 sm:min-h-24 xl:min-h-28 2xl:min-h-30 flex items-center justify-center">
       <h2
         className={`${wordSizeClass(word.name.length)} font-serif font-normal tracking-tight text-white leading-none`}
       >
         {isSplit ? (
-          <MarkedSplitWord word={word} syllables={resolveSyllables(word)} />
+          <MarkedSplitWord
+            word={word}
+            syllables={syllables}
+            syllablePhones={syllablePhones}
+            activeSyllableIndex={activeSyllableIndex}
+            onSyllableClick={handleSyllableClick}
+          />
         ) : (
           <MarkedWord word={word} />
         )}

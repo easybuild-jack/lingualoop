@@ -24,6 +24,9 @@ export interface RawDictEntry {
   translation?: string
   /** 人工校订过的音节拆分与构词法，只有基础词汇这类精编词表会带，缺省时走自动推导 */
   syllables?: string[]
+  /** 与 syllables 一一对应的美音 / 英音音节 IPA */
+  syllablePhonesUs?: string[]
+  syllablePhonesUk?: string[]
   etymology?: WordEtymology
   silentIndices?: number[]
   examples?: WordExample[]
@@ -450,11 +453,22 @@ class DictionaryLoader {
         ? curatedSyllables
         : splitIntoSyllables(name)
 
+    const validPhonesUs =
+      Array.isArray(entry.syllablePhonesUs) && entry.syllablePhonesUs.length === syllables.length
+        ? entry.syllablePhonesUs
+        : undefined
+    const validPhonesUk =
+      Array.isArray(entry.syllablePhonesUk) && entry.syllablePhonesUk.length === syllables.length
+        ? entry.syllablePhonesUk
+        : undefined
+
     return {
       id: buildWordId(name),
       name,
       unitId: entry.unitId,
       syllables,
+      syllablePhonesUs: validPhonesUs,
+      syllablePhonesUk: validPhonesUk,
       phoneticUs: usphone,
       phoneticUk: ukphone,
       posList: this.parsePosAndMeans(rawTrans),
