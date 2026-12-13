@@ -1,10 +1,11 @@
 /**
- * 音节 IPA 语音合成与本地持久化缓存接口
+ * 音节 IPA 语音合成与持久化缓存接口（本地磁盘 + 阿里云 OSS 混合缓存）
  *
  * 混合方案的服务端兜底通道：
- * 1. 先检查 public/sounds/syllables/{accent}/{hash}.mp3 是否已有预生成/缓存文件，有则直接返回；
- * 2. 未命中时调用 Azure Speech Neural TTS（SSML <phoneme alphabet="ipa">）精准按音标合成；
- * 3. 在可写文件系统环境下自动落盘缓存，后续任何请求直接命中静态文件，不再重复消耗配额。
+ * 1. 先查本地 public/sounds/syllables/{accent}/{hash}.mp3（开发环境）；
+ * 2. 若未命中且配置了阿里云 OSS，则查 OSS（Vercel Serverless 核心缓存层，防止多节点重复合成）；
+ * 3. 仍未命中时调用 Azure Speech Neural TTS（SSML <phoneme alphabet="ipa">）精准合成；
+ * 4. 合成后自动回写阿里云 OSS（以及可写本地磁盘），后续任何请求直接命中静态 CDN，0 重复扣费。
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -13,6 +14,7 @@ import {
   normalizeSyllableIpa,
   type SyllableAccent,
 } from '@/lib/syllableAudio'
+import { getSyllableFromOss, putSyllableToOss } from '@/lib/storage/ossSyllableStorage'
 
 export const runtime = 'nodejs'
 
@@ -73,7 +75,7 @@ async function synthesizeWithAzure(params: {
   return Buffer.from(await res.arrayBuffer())
 }
 
-function audioResponse(bytes: Buffer, cacheHit: 'disk' | 'azure') {
+function audioResponse(bytes: Buffer, cacheHit: 'disk' | 'oss' | 'azure') {
   const body = new Uint8Array(bytes.byteLength)
   body.set(bytes)
   return new Response(body.buffer, {
@@ -89,7 +91,7 @@ function audioResponse(bytes: Buffer, cacheHit: 'disk' | 'azure') {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const rawIpa = searchParams.get('ipa') || ''
-  const rawAccent = searchParams.get('accent') === 'uk' ? 'uk' : 'us'
+  const rawAccent: SyllableAccent = searchParams.get('accent') === 'uk' ? 'uk' : 'us'
   const rawText = (searchParams.get('text') || 'a').slice(0, MAX_TEXT_LENGTH)
 
   const ipa = normalizeSyllableIpa(rawIpa, rawAccent)
@@ -101,17 +103,23 @@ export async function GET(req: Request) {
   const cacheDir = path.join(process.cwd(), 'public', 'sounds', 'syllables', rawAccent)
   const cachePath = path.join(cacheDir, `${hash}.mp3`)
 
-  // 1. 本地缓存命中直接返回
+  // 1. L1 本地磁盘缓存命中
   try {
     const cached = await fs.readFile(cachePath)
     if (cached.byteLength > 0) {
       return audioResponse(cached, 'disk')
     }
   } catch {
-    // 缓存不存在，继续走合成
+    // 未命中本地缓存
   }
 
-  // 2. 检查 Azure Speech 配置
+  // 2. L2 阿里云 OSS 缓存命中（Vercel Serverless 场景核心缓存层）
+  const ossCached = await getSyllableFromOss(rawAccent, hash)
+  if (ossCached) {
+    return audioResponse(ossCached, 'oss')
+  }
+
+  // 3. 检查 Azure Speech 配置
   const key = process.env.AZURE_SPEECH_KEY?.trim()
   const region = process.env.AZURE_SPEECH_REGION?.trim() || 'southeastasia'
   if (!key) {
@@ -121,7 +129,7 @@ export async function GET(req: Request) {
     )
   }
 
-  // 3. 并发去重合成并回写缓存
+  // 4. 并发去重合成并回写 R2 + 本地磁盘
   const flightKey = `${rawAccent}:${hash}`
   let task = inFlightSyntheses.get(flightKey)
   if (!task) {
@@ -133,12 +141,12 @@ export async function GET(req: Request) {
       text: rawText.replace(/[^a-zA-Z]/g, '') || 'a',
     })
       .then(async (buf) => {
-        try {
-          await fs.mkdir(cacheDir, { recursive: true })
-          await fs.writeFile(cachePath, buf)
-        } catch {
-          // 只读环境（如 Serverless）静默跳过落盘
-        }
+        await Promise.allSettled([
+          putSyllableToOss(rawAccent, hash, buf),
+          fs
+            .mkdir(cacheDir, { recursive: true })
+            .then(() => fs.writeFile(cachePath, buf)),
+        ])
         return buf
       })
       .finally(() => {
@@ -157,4 +165,3 @@ export async function GET(req: Request) {
     return Response.json({ error: { message } }, { status: 502 })
   }
 }
-

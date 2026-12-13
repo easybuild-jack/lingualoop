@@ -204,45 +204,68 @@ async function main() {
 
   const useFfmpeg = hasFfmpeg()
   const tasks = collectTasks()
-  console.log(`Collected ${tasks.length} unique syllable IPA tasks (ffmpeg trim: ${useFfmpeg})`)
+  const concurrency = 2
+  console.log(`Collected ${tasks.length} unique syllable IPA tasks (ffmpeg trim: ${useFfmpeg}, concurrency: ${concurrency})`)
 
   let generated = 0
   let skipped = 0
   let failed = 0
+  let nextIdx = 0
 
-  for (const task of tasks) {
-    const outDir = path.resolve(process.cwd(), 'public/sounds/syllables', task.accent)
-    fs.mkdirSync(outDir, { recursive: true })
-    const outPath = path.join(outDir, `${task.hash}.mp3`)
+  async function worker() {
+    while (true) {
+      const idx = nextIdx++
+      if (idx >= tasks.length) break
+      const task = tasks[idx]
 
-    if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
-      skipped++
-      continue
-    }
+      const outDir = path.resolve(process.cwd(), 'public/sounds/syllables', task.accent)
+      fs.mkdirSync(outDir, { recursive: true })
+      const outPath = path.join(outDir, `${task.hash}.mp3`)
 
-    try {
-      const buf = await synthesize({
-        key,
-        region,
-        accent: task.accent,
-        ipa: task.ipa,
-        text: task.text,
-      })
-      if (useFfmpeg) {
-        trimSilenceWithFfmpeg(buf, outPath)
-      } else {
-        fs.writeFileSync(outPath, buf)
+      if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+        skipped++
+        continue
       }
-      generated++
-      // Free F0 限速保护（每秒约 5~10 次足够稳妥）
-      await new Promise((r) => setTimeout(r, 150))
-    } catch (err) {
-      failed++
-      console.error(`Failed [${task.accent}] /${task.ipa}/ (${task.text}):`, err.message)
-      await new Promise((r) => setTimeout(r, 800))
+
+      let ok = false
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const buf = await synthesize({
+            key,
+            region,
+            accent: task.accent,
+            ipa: task.ipa,
+            text: task.text,
+          })
+          if (useFfmpeg) {
+            trimSilenceWithFfmpeg(buf, outPath)
+          } else {
+            fs.writeFileSync(outPath, buf)
+          }
+          ok = true
+          break
+        } catch (err) {
+          const isRateLimit = String(err.message).includes('429')
+          if (attempt === 3) {
+            console.error(`Failed [${task.accent}] /${task.ipa}/ (${task.text}):`, err.message)
+          }
+          await new Promise((r) => setTimeout(r, isRateLimit ? 3000 * attempt : 800 * attempt))
+        }
+      }
+
+      if (ok) {
+        generated++
+        if (generated % 100 === 0) {
+          console.log(`Progress: generated=${generated}, skipped=${skipped}, failed=${failed} / ${tasks.length}`)
+        }
+        await new Promise((r) => setTimeout(r, 120))
+      } else {
+        failed++
+      }
     }
   }
 
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
   console.log(`Finished! generated=${generated}, skipped=${skipped}, failed=${failed}`)
 }
 

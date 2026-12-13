@@ -304,18 +304,22 @@ class AudioEngine {
     }
   }
 
-  /** 播放单个 URL 并等待播完（或失败），支持通过 token 中途打断 */
-  private playAudioUrlOnce(url: string, token: number, rate: number = 1.0): Promise<boolean> {
+  /** 播放已准备好的 Audio 实例并等待播完（或失败），支持通过 token 中途打断 */
+  private playAudioElementOnce(
+    audio: HTMLAudioElement,
+    token: number,
+    rate: number = 1.0
+  ): Promise<boolean> {
     if (typeof window === 'undefined' || token !== this.syllableSequenceToken) {
       return Promise.resolve(false)
     }
 
-    if (this.currentPronunciation) {
+    if (this.currentPronunciation && this.currentPronunciation !== audio) {
       this.currentPronunciation.pause()
       this.currentPronunciation.src = ''
     }
 
-    const audio = new Audio(url)
+    audio.currentTime = 0
     audio.playbackRate = rate
     this.currentPronunciation = audio
 
@@ -336,6 +340,15 @@ class AudioEngine {
     })
   }
 
+  /** 播放单个 URL 并等待播完（或失败），支持通过 token 中途打断 */
+  private playAudioUrlOnce(url: string, token: number, rate: number = 1.0): Promise<boolean> {
+    if (typeof window === 'undefined' || token !== this.syllableSequenceToken) {
+      return Promise.resolve(false)
+    }
+    const audio = new Audio(url)
+    return this.playAudioElementOnce(audio, token, rate)
+  }
+
   /**
    * 播放单个音节的 IPA 发音：
    * 1. 优先命中静态/预生成音节音频池（0 延迟）；
@@ -345,7 +358,8 @@ class AudioEngine {
     ipa: string,
     accent: SyllableAccent = 'us',
     text?: string,
-    externalToken?: number
+    externalToken?: number,
+    preloadedAudio?: HTMLAudioElement | null
   ): Promise<boolean> {
     if (typeof window === 'undefined' || !ipa?.trim()) return false
 
@@ -354,13 +368,24 @@ class AudioEngine {
     if (!normalized) return false
 
     const cacheKey = `${accent}:${normalized}`
+    const staticUrl = getStaticSyllableAudioUrl(normalized, accent)
+
+    // 优先直接使用已预加载完成的 Audio 实例，消除节间网络等待
+    if (preloadedAudio && !preloadedAudio.error) {
+      const ok = await this.playAudioElementOnce(preloadedAudio, token)
+      if (ok) {
+        if (staticUrl) this.resolvedSyllableUrlCache.set(cacheKey, staticUrl)
+        return true
+      }
+      if (token !== this.syllableSequenceToken) return false
+    }
+
     const cachedUrl = this.resolvedSyllableUrlCache.get(cacheKey)
-    if (cachedUrl) {
+    if (cachedUrl && cachedUrl !== preloadedAudio?.src) {
       return this.playAudioUrlOnce(cachedUrl, token)
     }
 
-    const staticUrl = getStaticSyllableAudioUrl(normalized, accent)
-    if (staticUrl) {
+    if (staticUrl && !preloadedAudio) {
       const ok = await this.playAudioUrlOnce(staticUrl, token)
       if (ok) {
         this.resolvedSyllableUrlCache.set(cacheKey, staticUrl)
@@ -373,7 +398,6 @@ class AudioEngine {
     if (!dynamicUrl) return false
     const ok = await this.playAudioUrlOnce(dynamicUrl, token)
     if (ok) {
-      // 服务端合成后已写入静态路径，后续可直接命中静态文件（或动态强缓存）
       this.resolvedSyllableUrlCache.set(cacheKey, staticUrl || dynamicUrl)
     }
     return ok
@@ -381,7 +405,8 @@ class AudioEngine {
 
   /**
    * 录屏同款自然拼读连播：
-   * 依次高亮并播放每个音节（带短暂停顿）→ 高亮熄灭 → 播放完整单词真人发音。
+   * 1. 启动瞬间并行预加载所有音节与整词音频，彻底消除节间与整词合读前的网络等待；
+   * 2. 依次高亮并播放每个音节（紧凑停顿 90ms）→ 停顿 140ms 后直接衔接预加载好的整词发音。
    */
   public async playSyllableBlend(params: {
     word: string
@@ -389,29 +414,53 @@ class AudioEngine {
     syllablePhones: string[]
     accent: SyllableAccent
     onActiveIndexChange?: (index: number | null) => void
+    onWholeWordBlendChange?: (isBlending: boolean) => void
   }): Promise<void> {
     if (typeof window === 'undefined') return
-    const { word, syllables, syllablePhones, accent, onActiveIndexChange } = params
+    const { word, syllables, syllablePhones, accent, onActiveIndexChange, onWholeWordBlendChange } = params
     if (syllables.length < 2 || syllablePhones.length !== syllables.length) return
 
     const token = ++this.syllableSequenceToken
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+    onWholeWordBlendChange?.(false)
+
+    // 立刻并行预加载全部音节 + 整词音频（播第 1 节的同时，后续音节和整词已在后台下载解码完成）
+    const preloadedSyllables = syllablePhones.map((ipa) => {
+      const normalized = normalizeSyllableIpa(ipa, accent)
+      const cacheKey = `${accent}:${normalized}`
+      const url = this.resolvedSyllableUrlCache.get(cacheKey) || getStaticSyllableAudioUrl(normalized, accent)
+      if (!url) return null
+      const audio = new Audio(url)
+      audio.preload = 'auto'
+      audio.load()
+      return audio
+    })
+
+    const preloadedWholeWord = new Audio(this.getPronunciationUrl(word, accent))
+    preloadedWholeWord.preload = 'auto'
+    preloadedWholeWord.load()
 
     try {
       for (let i = 0; i < syllables.length; i++) {
         if (token !== this.syllableSequenceToken) return
         onActiveIndexChange?.(i)
-        await this.playSyllableIpa(syllablePhones[i], accent, syllables[i], token)
+        await this.playSyllableIpa(syllablePhones[i], accent, syllables[i], token, preloadedSyllables[i])
         if (token !== this.syllableSequenceToken) return
-        await sleep(i < syllables.length - 1 ? 220 : 320)
+        await sleep(i < syllables.length - 1 ? 90 : 140)
       }
 
       if (token !== this.syllableSequenceToken) return
       onActiveIndexChange?.(null)
-      await this.playPronunciationOnce(word, accent, 1.0)
+      onWholeWordBlendChange?.(true)
+
+      const wholeOk = await this.playAudioElementOnce(preloadedWholeWord, token, 1.0)
+      if (!wholeOk && token === this.syllableSequenceToken) {
+        this.playSpeechSynthesis(word, accent)
+      }
     } finally {
       if (token === this.syllableSequenceToken) {
         onActiveIndexChange?.(null)
+        onWholeWordBlendChange?.(false)
       }
     }
   }

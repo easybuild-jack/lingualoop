@@ -18,8 +18,13 @@ export type WordContextTab = 'examples' | 'phrases'
 export const WORD_HEADER_BUTTON_CLASS =
   'h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[14px] transition-colors cursor-pointer select-none'
 
-/** 长单词按字数降档，避免撑破版心，大屏下按比例自适应放大 */
-export function wordSizeClass(length: number) {
+/** 长单词按字数降档，避免撑破版心；切分态因带卡片边框与下方小音标，字号顺势收半档以严格保持与整词同高 */
+export function wordSizeClass(length: number, isSplit: boolean = false) {
+  if (isSplit) {
+    if (length <= 8) return 'text-[2.75rem] sm:text-[3.5rem] xl:text-[4.25rem] 2xl:text-[4.75rem]'
+    if (length <= 12) return 'text-[2.25rem] sm:text-[3rem] xl:text-[3.5rem] 2xl:text-[4rem]'
+    return 'text-[1.75rem] sm:text-[2.25rem] xl:text-[2.75rem] 2xl:text-[3.25rem]'
+  }
   if (length <= 8) return 'text-6xl sm:text-7xl xl:text-8xl 2xl:text-[6.5rem]'
   if (length <= 12) return 'text-5xl sm:text-6xl xl:text-7xl 2xl:text-[5rem]'
   return 'text-4xl sm:text-5xl xl:text-6xl 2xl:text-[3.75rem]'
@@ -69,18 +74,20 @@ function MarkedWord({ word }: { word: WordItem }) {
   )
 }
 
-/** 按音节切分逐段渲染单词：独立圆角音节卡 + 逐节高亮同步 + 单节点读 */
+/** 按音节切分逐段渲染单词：独立圆角音节卡 + 逐节高亮同步 + 整词拼读光束扫过 + 单节点读 */
 function MarkedSplitWord({
   word,
   syllables,
   syllablePhones,
   activeSyllableIndex,
+  isBlendingWholeWord,
   onSyllableClick,
 }: {
   word: WordItem
   syllables: string[]
   syllablePhones: string[] | null
   activeSyllableIndex: number | null
+  isBlendingWholeWord: boolean
   onSyllableClick: (index: number) => void
 }) {
   const allSegments = splitIntoGraphemes(word.name, syllables, word.silentIndices)
@@ -102,7 +109,7 @@ function MarkedSplitWord({
   }
 
   return (
-    <span className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+    <span className="relative inline-flex flex-nowrap items-center justify-center gap-2 sm:gap-2.5 overflow-hidden rounded-2xl">
       {syllableGroups.map((group, sIdx) => {
         const isActive = activeSyllableIndex === sIdx
         const ipa = syllablePhones?.[sIdx]
@@ -116,11 +123,13 @@ function MarkedSplitWord({
             }}
             title={ipa ? `点击朗读音节 /${ipa}/` : `点击朗读「${syllables[sIdx]}」`}
             className={`inline-flex flex-col items-center justify-center rounded-2xl border-2 transition-all duration-200 cursor-pointer select-none leading-none ${
-              ipa ? 'px-3 sm:px-4 pt-1.5 pb-2 sm:pt-2 sm:pb-2.5' : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2'
+              ipa ? 'px-2.5 sm:px-3.5 pt-1 pb-1.5 sm:pt-1.5 sm:pb-2' : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2'
             } ${
               isActive
                 ? 'border-accent bg-accent/12 shadow-[0_0_24px_rgba(254,188,46,0.24)] scale-[1.03]'
-                : 'border-transparent bg-muted/55 hover:bg-muted/85 hover:border-foreground/15'
+                : isBlendingWholeWord
+                  ? 'border-accent/45 bg-accent/8'
+                  : 'border-transparent bg-muted/55 hover:bg-muted/85 hover:border-foreground/15'
             }`}
           >
             <span className="inline-flex items-baseline leading-none">
@@ -132,8 +141,10 @@ function MarkedSplitWord({
             </span>
             {ipa && (
               <span
-                className={`mt-1.5 font-serif text-xs sm:text-sm tracking-normal leading-none transition-colors ${
-                  isActive ? 'text-accent font-medium' : 'text-muted-foreground/85'
+                className={`mt-1 font-serif text-[11px] sm:text-xs xl:text-sm tracking-normal leading-none transition-colors ${
+                  isActive || isBlendingWholeWord
+                    ? 'text-accent font-medium'
+                    : 'text-muted-foreground/85'
                 }`}
               >
                 /{ipa}/
@@ -142,6 +153,14 @@ function MarkedSplitWord({
           </button>
         )
       })}
+
+      {/* 整词拼读合读时：一道流光光束从左到右横扫所有音节卡片 */}
+      {isBlendingWholeWord && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 syllable-blend-beam"
+        />
+      )}
     </span>
   )
 }
@@ -157,6 +176,7 @@ export function WordHeadline({
   phoneticPreference?: SyllableAccent
 }) {
   const [activeSyllableIndex, setActiveSyllableIndex] = useState<number | null>(null)
+  const [isBlendingWholeWord, setIsBlendingWholeWord] = useState(false)
   const prevSplitRef = useRef(isSplit)
   const prevWordIdRef = useRef(word.id)
   const singleClickSeqRef = useRef(0)
@@ -176,9 +196,10 @@ export function WordHeadline({
     if (!isSplit || wordChanged) {
       audioEngine.cancelSyllablePlayback()
       setActiveSyllableIndex(null)
+      setIsBlendingWholeWord(false)
     }
 
-    // 点击「音节」按钮进入切分态时，自动执行：逐节高亮读 → 整词合读
+    // 点击「音节」按钮进入切分态时，自动执行：逐节高亮读 → 光束扫过整词合读
     if (justEnteredSplit && syllablePhones && syllables.length >= 2) {
       void audioEngine.playSyllableBlend({
         word: word.name,
@@ -186,6 +207,7 @@ export function WordHeadline({
         syllablePhones,
         accent: phoneticPreference,
         onActiveIndexChange: setActiveSyllableIndex,
+        onWholeWordBlendChange: setIsBlendingWholeWord,
       })
     }
   }, [isSplit, word.id, word.name, syllables, syllablePhones, phoneticPreference])
@@ -198,6 +220,7 @@ export function WordHeadline({
 
   const handleSyllableClick = (index: number) => {
     const seq = ++singleClickSeqRef.current
+    setIsBlendingWholeWord(false)
     const ipa = syllablePhones?.[index]
     if (!ipa) {
       // 无音节 IPA 数据时优雅降级为整词慢速清晰朗读，绝不乱读裸片段
@@ -219,9 +242,9 @@ export function WordHeadline({
   }
 
   return (
-    <div className="min-h-20 sm:min-h-24 xl:min-h-28 2xl:min-h-30 flex items-center justify-center">
+    <div className="h-20 sm:h-24 xl:h-28 2xl:h-30 shrink-0 flex items-center justify-center">
       <h2
-        className={`${wordSizeClass(word.name.length)} font-serif font-normal tracking-tight text-white leading-none`}
+        className={`${wordSizeClass(word.name.length, isSplit)} font-serif font-normal tracking-tight text-white leading-none`}
       >
         {isSplit ? (
           <MarkedSplitWord
@@ -229,6 +252,7 @@ export function WordHeadline({
             syllables={syllables}
             syllablePhones={syllablePhones}
             activeSyllableIndex={activeSyllableIndex}
+            isBlendingWholeWord={isBlendingWholeWord}
             onSyllableClick={handleSyllableClick}
           />
         ) : (
