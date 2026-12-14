@@ -611,6 +611,18 @@ export async function fetchAiDictionaryWordSyllables(
       .filter(Boolean)
   }
 
+  // 清理并校验逐音节 IPA（长度必须与 syllables 一致，否则丢弃以防错位）
+  const sanitizePhones = (phones: unknown, expectedLen: number): string[] | undefined => {
+    if (!Array.isArray(phones) || phones.length !== expectedLen) return undefined
+    const cleaned = phones.map((p) =>
+      typeof p === 'string' ? p.replace(/^\/+|\/+$/g, '').trim() : ''
+    )
+    return cleaned.every(Boolean) ? cleaned : undefined
+  }
+  const sylLen = Array.isArray(entry.syllables) ? entry.syllables.length : 0
+  entry.syllablePhonesUs = sanitizePhones(entry.syllablePhonesUs, sylLen)
+  entry.syllablePhonesUk = sanitizePhones(entry.syllablePhonesUk, sylLen)
+
   const silentIndices = entry.silentIndices
   if (
     !entry.syllables?.length ||

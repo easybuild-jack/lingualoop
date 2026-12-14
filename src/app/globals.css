@@ -1130,3 +1130,39 @@
   transform-origin: top center;
   animation: phonetics-loupe-below 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* 音节切分后整词合读：一道暖金流光光束从左到右扫过所有音节卡片 */
+@keyframes syllable-blend-sweep {
+  0% {
+    transform: translateX(-115%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(125%);
+    opacity: 0;
+  }
+}
+
+.syllable-blend-beam::before {
+  content: "";
+  position: absolute;
+  inset: -10% 0;
+  width: 55%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(254, 188, 46, 0.08) 25%,
+    rgba(254, 230, 138, 0.44) 47%,
+    rgba(255, 255, 255, 0.52) 52%,
+    rgba(94, 234, 212, 0.2) 70%,
+    transparent 100%
+  );
+  filter: blur(4px);
+  animation: syllable-blend-sweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

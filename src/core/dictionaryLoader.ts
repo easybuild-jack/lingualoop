@@ -24,6 +24,9 @@ export interface RawDictEntry {
   translation?: string
   /** 人工校订过的音节拆分与构词法，只有基础词汇这类精编词表会带，缺省时走自动推导 */
   syllables?: string[]
+  /** 与 syllables 一一对应的美音 / 英音音节 IPA */
+  syllablePhonesUs?: string[]
+  syllablePhonesUk?: string[]
   etymology?: WordEtymology
   silentIndices?: number[]
   examples?: WordExample[]
@@ -62,8 +65,18 @@ function formatPhonetic(rawPhone?: string): string | undefined {
   return cleaned ? `/${cleaned}/` : undefined
 }
 
+export interface LocalLexiconEntry {
+  trans: string[]
+  usphone?: string
+  ukphone?: string
+  syllables?: string[]
+  syllablePhonesUs?: string[]
+  syllablePhonesUk?: string[]
+  silentIndices?: number[]
+}
+
 class DictionaryLoader {
-  private localLexiconMap: Map<string, { trans: string[]; usphone?: string; ukphone?: string }> = new Map()
+  private localLexiconMap: Map<string, LocalLexiconEntry> = new Map()
   private bookJsonCache: Map<string, RawDictEntry[]> = new Map()
   private bookUnitsCache: Map<string, DictUnit[]> = new Map()
   private bookUnitEntriesCache: Map<string, Map<string, RawDictEntry[]>> = new Map()
@@ -172,6 +185,22 @@ class DictionaryLoader {
               .filter(Boolean)
             const usphone = formatPhonetic(item.usphone) || formatPhonetic(item.phone)
             const ukphone = formatPhonetic(item.ukphone) || formatPhonetic(item.phone)
+            const validSyllables =
+              item.syllables && isUsableSyllableSplit(item.name, item.syllables)
+                ? item.syllables
+                : undefined
+            const validPhonesUs =
+              validSyllables &&
+              Array.isArray(item.syllablePhonesUs) &&
+              item.syllablePhonesUs.length === validSyllables.length
+                ? item.syllablePhonesUs
+                : undefined
+            const validPhonesUk =
+              validSyllables &&
+              Array.isArray(item.syllablePhonesUk) &&
+              item.syllablePhonesUk.length === validSyllables.length
+                ? item.syllablePhonesUk
+                : undefined
 
             const existing = this.localLexiconMap.get(key)
             if (!existing) {
@@ -179,11 +208,25 @@ class DictionaryLoader {
                 trans: Array.from(new Set(rawTrans)),
                 usphone,
                 ukphone,
+                syllables: validSyllables,
+                syllablePhonesUs: validPhonesUs,
+                syllablePhonesUk: validPhonesUk,
+                silentIndices: item.silentIndices,
               })
             } else {
-              // 按小写词形去重，已存在词条时补全缺失音标并去重合并释义
+              // 按小写词形去重，已存在词条时补全缺失音标、音节 IPA 并去重合并释义
               if (!existing.usphone && usphone) existing.usphone = usphone
               if (!existing.ukphone && ukphone) existing.ukphone = ukphone
+              if (!existing.syllablePhonesUs && validSyllables && validPhonesUs) {
+                existing.syllables = validSyllables
+                existing.syllablePhonesUs = validPhonesUs
+                if (validPhonesUk) existing.syllablePhonesUk = validPhonesUk
+              } else if (!existing.syllables && validSyllables) {
+                existing.syllables = validSyllables
+              }
+              if (!existing.silentIndices && item.silentIndices?.length) {
+                existing.silentIndices = item.silentIndices
+              }
               if (rawTrans.length > 0) {
                 existing.trans = Array.from(new Set([...existing.trans, ...rawTrans]))
               }
@@ -280,7 +323,7 @@ class DictionaryLoader {
   /**
    * 同步查询本地词典索引中的完整基础词条（含美音、英音与中文释义，严格精确匹配词形）
    */
-  public getLocalLexiconEntrySync(word: string): { trans: string[]; usphone?: string; ukphone?: string } | undefined {
+  public getLocalLexiconEntrySync(word: string): LocalLexiconEntry | undefined {
     const clean = word.replace(/[^a-zA-Z'-]/g, '').toLowerCase()
     if (!clean) return undefined
     return this.localLexiconMap.get(clean)
@@ -341,15 +384,13 @@ class DictionaryLoader {
     let usPhone = customPhonetic
     let ukPhone = customPhonetic
 
-    // 1. 本地词库精确匹配 (Local Match)
-    if (!customMeaning || !customPhonetic) {
-      const localMatch = this.localLexiconMap.get(lowerName)
-      if (localMatch) {
-        if (!customMeaning && localMatch.trans.length) transList = localMatch.trans
-        if (!customPhonetic) {
-          usPhone = localMatch.usphone || `/ ${lowerName} /`
-          ukPhone = localMatch.ukphone || localMatch.usphone || `/ ${lowerName} /`
-        }
+    // 1. 本地词库精确匹配 (Local Match)：复用释义、整词音标，以及官方已对齐的语音音节与逐音节 IPA
+    const localMatch = this.localLexiconMap.get(lowerName)
+    if (localMatch) {
+      if (!customMeaning && localMatch.trans.length) transList = localMatch.trans
+      if (!customPhonetic) {
+        usPhone = localMatch.usphone || `/ ${lowerName} /`
+        ukPhone = localMatch.ukphone || localMatch.usphone || `/ ${lowerName} /`
       }
     }
 
@@ -368,10 +409,26 @@ class DictionaryLoader {
     if (!usPhone) usPhone = `/ ${lowerName} /`
     if (!ukPhone) ukPhone = `/ ${lowerName} /`
 
-    // 4. 音节与构词法：人工拆解优先，没填才按字母启发式推导（两者都不涉及读音）
-    const syllables = customSyllables?.length ? customSyllables : splitIntoSyllables(cleanName)
+    // 4. 音节与音节 IPA：人工拆解优先，未指定时优先继承官方 10,577 词索引中的语音音节与 IPA
+    const useLocalSyllables =
+      !customSyllables?.length &&
+      localMatch?.syllables &&
+      isUsableSyllableSplit(cleanName, localMatch.syllables)
+    const syllables = customSyllables?.length
+      ? customSyllables
+      : useLocalSyllables
+        ? localMatch!.syllables!
+        : splitIntoSyllables(cleanName)
+    const syllablePhonesUs =
+      useLocalSyllables && localMatch?.syllablePhonesUs?.length === syllables.length
+        ? localMatch.syllablePhonesUs
+        : undefined
+    const syllablePhonesUk =
+      useLocalSyllables && localMatch?.syllablePhonesUk?.length === syllables.length
+        ? localMatch.syllablePhonesUk
+        : undefined
     const etymology = customEtymology ?? undefined
-    const silentIndices: number[] | undefined = customSilentIndices
+    const silentIndices: number[] | undefined = customSilentIndices ?? localMatch?.silentIndices
 
     const posList = this.parsePosAndMeans(transList)
 
@@ -380,6 +437,8 @@ class DictionaryLoader {
       name: cleanName,
       unitId: customUnitId,
       syllables,
+      syllablePhonesUs,
+      syllablePhonesUk,
       phoneticUs: usPhone,
       phoneticUk: ukPhone,
       posList,
@@ -450,11 +509,22 @@ class DictionaryLoader {
         ? curatedSyllables
         : splitIntoSyllables(name)
 
+    const validPhonesUs =
+      Array.isArray(entry.syllablePhonesUs) && entry.syllablePhonesUs.length === syllables.length
+        ? entry.syllablePhonesUs
+        : undefined
+    const validPhonesUk =
+      Array.isArray(entry.syllablePhonesUk) && entry.syllablePhonesUk.length === syllables.length
+        ? entry.syllablePhonesUk
+        : undefined
+
     return {
       id: buildWordId(name),
       name,
       unitId: entry.unitId,
       syllables,
+      syllablePhonesUs: validPhonesUs,
+      syllablePhonesUk: validPhonesUk,
       phoneticUs: usphone,
       phoneticUk: ukphone,
       posList: this.parsePosAndMeans(rawTrans),

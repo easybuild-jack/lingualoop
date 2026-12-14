@@ -145,7 +145,7 @@ export function LearnCard({
       className="pt-[38px] xl:pt-[46px] pb-2"
     >
       <div>
-        <WordHeadline word={word} isSplit={isSplit} />
+        <WordHeadline word={word} isSplit={isSplit} phoneticPreference={phoneticPreference} />
         <WordPhonetics word={word} phoneticPreference={phoneticPreference} />
         {/* 释义：固定两行高度，避免释义换行时挤压跟打槽导致跳动 */}
         <div className="h-[56px] xl:h-[64px] shrink-0 flex items-center justify-center px-6 mt-1">

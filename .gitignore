@@ -49,3 +49,6 @@ next-env.d.ts
 .workbuddy
 # design docs (local only, not versioned)
 /design
+# pre-generated syllable audio pool & intermediate alignment cache (hosted on Aliyun OSS)
+/public/sounds/syllables/
+/scripts/master-syllables*.json

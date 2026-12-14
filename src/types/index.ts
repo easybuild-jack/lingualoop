@@ -22,7 +22,9 @@ export interface WordItem {
   id: string;                                   // 唯一ID
   name: string;                                 // 拼写 (如 "discover")
   unitId?: string;                              // 所属语义单元 ID (基础词汇按词义归类，如 "base_animals")
-  syllables: string[];                          // 音节切分 (如 ["dis", "cov", "er"])
+  syllables: string[];                          // 音节切分 (如 ["di", "sco", "ver"])
+  syllablePhonesUs?: string[];                  // 与 syllables 一一对应的美音 IPA (如 ["dɪ", "ˈskʌ", "vər"])
+  syllablePhonesUk?: string[];                  // 与 syllables 一一对应的英音 IPA (如 ["dɪ", "ˈskʌ", "və"])
   phoneticUk?: string;                          // 英音 (如 "/dɪˈskʌvə(r)/")
   phoneticUs?: string;                          // 美音 (如 "/dɪˈskʌvər/")
   posList: {                                    // 词性与释义
