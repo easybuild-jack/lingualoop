@@ -34,7 +34,7 @@ export interface RawDictEntry {
 }
 
 /** 官方词库静态 JSON 版本号：更新词库音节/音标数据后递增，强制浏览器与 CDN 失效旧缓存 */
-export const OFFICIAL_DICT_DATA_VERSION = '20261214-2'
+export const OFFICIAL_DICT_DATA_VERSION = '20261214-3'
 
 function withDictVersion(path: string): string {
   return `${path}?v=${OFFICIAL_DICT_DATA_VERSION}`
