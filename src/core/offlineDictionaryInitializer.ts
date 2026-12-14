@@ -1,10 +1,15 @@
 'use client'
 
 import { db } from '@/db'
-import { dictionaryLoader, OFFICIAL_BOOK_FILE_MAP, type RawDictEntry } from '@/core/dictionaryLoader'
+import {
+  dictionaryLoader,
+  OFFICIAL_BOOK_FILE_MAP,
+  OFFICIAL_DICT_DATA_VERSION,
+  type RawDictEntry,
+} from '@/core/dictionaryLoader'
 import type { WordItem, WordEtymology, WordExample } from '@/types'
 
-export const CURRENT_DICT_CACHE_VERSION = 'v1.0.0'
+export const CURRENT_DICT_CACHE_VERSION = `v2-${OFFICIAL_DICT_DATA_VERSION}`
 export const DICT_CACHE_VERSION_KEY = 'lingualoop_dict_cache_version'
 
 export interface InitProgressState {
@@ -47,12 +52,32 @@ function mergeRawEntries(existing: RawDictEntry, incoming: RawDictEntry): RawDic
   const usphone = incoming.usphone || incoming.phone || existing.usphone || existing.phone
   const ukphone = incoming.ukphone || incoming.phone || existing.ukphone || existing.phone
 
-  // 2. 音节：保留更完整的拆分
-  const syllables = (incoming.syllables && incoming.syllables.length > 1)
-    ? incoming.syllables
-    : (existing.syllables && existing.syllables.length > 1)
-      ? existing.syllables
-      : incoming.syllables || existing.syllables
+  // 2. 音节与逐音节 IPA：必须成套选择（严禁混搭），优先保留带完整音节 IPA 的方案
+  const hasPhones = (e: RawDictEntry) =>
+    Boolean(
+      e.syllables &&
+      e.syllables.length >= 2 &&
+      ((Array.isArray(e.syllablePhonesUs) && e.syllablePhonesUs.length === e.syllables.length) ||
+        (Array.isArray(e.syllablePhonesUk) && e.syllablePhonesUk.length === e.syllables.length))
+    )
+
+  let syllables = incoming.syllables || existing.syllables
+  let syllablePhonesUs: string[] | undefined
+  let syllablePhonesUk: string[] | undefined
+
+  if (hasPhones(incoming)) {
+    syllables = incoming.syllables
+    syllablePhonesUs = incoming.syllablePhonesUs
+    syllablePhonesUk = incoming.syllablePhonesUk
+  } else if (hasPhones(existing)) {
+    syllables = existing.syllables
+    syllablePhonesUs = existing.syllablePhonesUs
+    syllablePhonesUk = existing.syllablePhonesUk
+  } else if (incoming.syllables && incoming.syllables.length > 1) {
+    syllables = incoming.syllables
+  } else if (existing.syllables && existing.syllables.length > 1) {
+    syllables = existing.syllables
+  }
 
   // 3. 词根词缀构词法：优先保留包含完整派生与词根解析的
   let etymology: WordEtymology | undefined = existing.etymology
@@ -102,6 +127,8 @@ function mergeRawEntries(existing: RawDictEntry, incoming: RawDictEntry): RawDic
     usphone,
     ukphone,
     syllables,
+    syllablePhonesUs,
+    syllablePhonesUk,
     etymology,
     silentIndices: incoming.silentIndices || existing.silentIndices,
     examples: examples.length ? examples : undefined,
@@ -157,7 +184,7 @@ export async function initializeOfflineDictionaryCache(
 
     const fetchStart = Date.now()
     try {
-      const res = await fetch(config.path)
+      const res = await fetch(`${config.path}?v=${OFFICIAL_DICT_DATA_VERSION}`, { cache: 'no-cache' })
       if (res.ok) {
         const data: RawDictEntry[] = await res.json()
         if (Array.isArray(data)) {
@@ -224,19 +251,25 @@ export async function initializeOfflineDictionaryCache(
     wordItems.push(wordItem)
   }
 
-  // 5. 分块批量写入 IndexedDB (68% -> 98%，约 2.2 秒)
-  // 共 10 个批次左右，每批间隔约 200ms，带给用户游戏进度条匀速推进的沉浸体验
-  const CHUNK_SIZE = 1000
-  let writtenCount = 0
+  // 5. 先清空旧的离线词库缓存（以及内存词典缓存），再分块全量写入最新数据
+  // 仅在确认拉取到有效词条后才清空，避免断网时把本地离线库误删空
+  if (wordItems.length === 0) {
+    throw new Error('未能拉取到官方词库数据，已保留原有本地缓存')
+  }
 
+  dictionaryLoader.clearCache()
   notify({
     stage: 'indexing',
     percentage: 70,
-    message: '正在构建本地高速检索索引...',
+    message: '正在清理旧缓存并重建本地高速检索索引...',
     processedWords: 0,
     totalWords,
   })
+  await db.aiWordCache.clear()
   await sleep(150)
+
+  const CHUNK_SIZE = 1000
+  let writtenCount = 0
 
   for (let i = 0; i < wordItems.length; i += CHUNK_SIZE) {
     const chunkStart = Date.now()
