@@ -114,6 +114,11 @@ function isAutoplayBlocked(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'NotAllowedError'
 }
 
+/** 主动切词、点击音节切分或取消播放调用 pause() 引发的 AbortError，属于正常打断而非音源故障 */
+function isPlayAborted(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
+}
+
 class AudioEngine {
   private keySoundCache: Map<string, Howl> = new Map()
   private beepSound: Howl | null = null
@@ -269,6 +274,9 @@ class AudioEngine {
     audio.playbackRate = rate
     this.currentPronunciation = audio
     audio.play().catch((err) => {
+      if (isPlayAborted(err) || this.currentPronunciation !== audio) {
+        return
+      }
       if (isAutoplayBlocked(err)) {
         this.deferUntilUserGesture(word, accent, rate)
         return
@@ -545,9 +553,13 @@ class AudioEngine {
       }
     }, { once: true })
 
-    audio.play().catch(() => {
+    audio.play().catch((err) => {
       if (!settled) {
         settled = true
+        if (isPlayAborted(err) || this.currentPronunciation !== audio) {
+          onEnd?.()
+          return
+        }
         this.playSpeechSynthesis(sentence, accent, rate, onEnd)
       }
     })
@@ -591,10 +603,7 @@ class AudioEngine {
   public playPronunciationOnce(word: string, accent: 'us' | 'uk' = 'us', rate: number = 1.0): Promise<void> {
     if (typeof window === 'undefined' || !word) return Promise.resolve()
 
-    if (this.currentPronunciation) {
-      this.currentPronunciation.pause()
-      this.currentPronunciation.src = ''
-    }
+    this.stopCurrentPronunciation()
 
     const audio = new Audio(this.getPronunciationUrl(word, accent))
     audio.playbackRate = rate
@@ -614,10 +623,12 @@ class AudioEngine {
       audio.addEventListener('error', settle, { once: true })
 
       audio.play().catch((err) => {
-        if (isAutoplayBlocked(err)) {
-          this.deferUntilUserGesture(word, accent, rate)
-        } else {
-          this.playSpeechSynthesis(word, accent)
+        if (!isPlayAborted(err) && this.currentPronunciation === audio) {
+          if (isAutoplayBlocked(err)) {
+            this.deferUntilUserGesture(word, accent, rate)
+          } else {
+            this.playSpeechSynthesis(word, accent)
+          }
         }
         // 无论哪种失败都要立刻放行，正音不能把切词流程堵住
         settle()
