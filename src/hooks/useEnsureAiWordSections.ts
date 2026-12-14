@@ -24,14 +24,34 @@ const inFlightSections = new Map<
   { fingerprint: string; promise: Promise<WordItem | null> }
 >()
 
+function hasAlignedSyllablePhones(word: WordItem): boolean {
+  const len = word.syllables?.length || 0
+  if (len === 0) return false
+  if (len === 1) return true
+  const usOk =
+    Array.isArray(word.syllablePhonesUs) &&
+    word.syllablePhonesUs.length === len &&
+    word.syllablePhonesUs.every((p) => Boolean(p?.trim()))
+  const ukOk =
+    Array.isArray(word.syllablePhonesUk) &&
+    word.syllablePhonesUk.length === len &&
+    word.syllablePhonesUk.every((p) => Boolean(p?.trim()))
+  return usOk || ukOk
+}
+
 function isSectionReady(word: WordItem, section: AiWordSection): boolean {
   if (section === 'core') return isAiWordCoreReady(word)
   if (section === 'syllables') {
-    return Boolean(
+    const validSplit = Boolean(
       word.syllables?.length &&
-      word.syllables.join('').toLowerCase() === word.name.toLowerCase() &&
-      Array.isArray(word.silentIndices)
+      word.syllables.join('').toLowerCase() === word.name.toLowerCase()
     )
+    if (!validSplit) return false
+    // 官方词库已带完整音节 IPA 时直接就绪，不再被旧 aiWordCache 或重复 AI 请求覆盖
+    if (word.syllables.length >= 2 && hasAlignedSyllablePhones(word)) {
+      return true
+    }
+    return Boolean(Array.isArray(word.silentIndices) && hasAlignedSyllablePhones(word))
   }
   if (section === 'examples') return Boolean(word.examples?.length)
   if (section === 'phrases') {
@@ -53,11 +73,21 @@ function mergeSectionWord(
     return mergeAiWordCore(current, updated)
   }
   if (section === 'syllables') {
+    const nextSyllables = updated.syllables
+    const sameSplit =
+      Array.isArray(nextSyllables) &&
+      Array.isArray(current.syllables) &&
+      nextSyllables.length === current.syllables.length &&
+      nextSyllables.every((s, idx) => s.toLowerCase() === current.syllables[idx]?.toLowerCase())
+
     return {
       ...current,
-      syllables: updated.syllables,
-      syllablePhonesUs: updated.syllablePhonesUs ?? current.syllablePhonesUs,
-      syllablePhonesUk: updated.syllablePhonesUk ?? current.syllablePhonesUk,
+      syllables: nextSyllables,
+      // 严禁将新旧两套不同的 syllables 与 syllablePhones 混搭缝合
+      syllablePhonesUs:
+        updated.syllablePhonesUs ?? (sameSplit ? current.syllablePhonesUs : undefined),
+      syllablePhonesUk:
+        updated.syllablePhonesUk ?? (sameSplit ? current.syllablePhonesUk : undefined),
       silentIndices: updated.silentIndices,
       aiSections: { ...current.aiSections, ...updated.aiSections },
     }
