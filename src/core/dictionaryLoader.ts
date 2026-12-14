@@ -33,6 +33,13 @@ export interface RawDictEntry {
   phrases?: { en: string; cn: string }[]
 }
 
+/** 官方词库静态 JSON 版本号：更新词库音节/音标数据后递增，强制浏览器与 CDN 失效旧缓存 */
+export const OFFICIAL_DICT_DATA_VERSION = '20261214-2'
+
+function withDictVersion(path: string): string {
+  return `${path}?v=${OFFICIAL_DICT_DATA_VERSION}`
+}
+
 // 官方内置大词库文件映射关系
 export const OFFICIAL_BOOK_FILE_MAP: Record<string, { path: string; totalWords: number; name: string }> = {
   'book_basewords': { path: '/dicts/basewords.json', totalWords: 4427, name: '基础词库' },
@@ -158,14 +165,14 @@ class DictionaryLoader {
         const entries = Object.entries(OFFICIAL_BOOK_FILE_MAP)
         const results = await Promise.all(
           entries.map(async ([bookId, config]) => {
-            const cached = this.bookJsonCache.get(bookId)
+            const cached = this.bookJsonCache.get(config.path)
             if (cached) return cached
             try {
-              const res = await fetch(config.path)
+              const res = await fetch(withDictVersion(config.path))
               if (!res.ok) return [] as RawDictEntry[]
               const data: RawDictEntry[] = await res.json()
               if (Array.isArray(data)) {
-                this.bookJsonCache.set(bookId, data)
+                this.bookJsonCache.set(config.path, data)
                 return data
               }
             } catch {
@@ -461,7 +468,7 @@ class DictionaryLoader {
 
     const fetchPromise = (async () => {
       try {
-        const res = await fetch(config.path)
+        const res = await fetch(withDictVersion(config.path))
         if (!res.ok) return []
         const data: RawDictEntry[] = await res.json()
         if (Array.isArray(data)) {

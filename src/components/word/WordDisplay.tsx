@@ -189,11 +189,13 @@ export function WordHeadline({
 
   useEffect(() => {
     const wordChanged = prevWordIdRef.current !== word.id
-    const justEnteredSplit = isSplit && !prevSplitRef.current
+    const wasSplit = prevSplitRef.current
+    const justEnteredSplit = isSplit && !wasSplit
     prevSplitRef.current = isSplit
     prevWordIdRef.current = word.id
 
-    if (!isSplit || wordChanged) {
+    // 仅在之前处于切分态（退出切分或切词）时才取消音节播放，绝不干扰未切分时的整词自动发音
+    if (wasSplit && (!isSplit || wordChanged)) {
       audioEngine.cancelSyllablePlayback()
       setActiveSyllableIndex(null)
       setIsBlendingWholeWord(false)
