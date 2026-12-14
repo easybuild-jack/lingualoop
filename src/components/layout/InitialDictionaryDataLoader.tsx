@@ -106,7 +106,7 @@ export function InitialDictionaryDataLoader() {
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6 bg-[#0B0F14] select-none transition-all duration-500 ease-out ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6 bg-background text-foreground select-none transition-all duration-500 ease-out ${
         isExiting ? 'opacity-0 scale-98 pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
@@ -119,8 +119,8 @@ export function InitialDictionaryDataLoader() {
         .anim-stripes {
           background-image: repeating-linear-gradient(
             -45deg,
-            rgba(255, 255, 255, 0.18) 0px,
-            rgba(255, 255, 255, 0.18) 9px,
+            color-mix(in srgb, var(--primary-foreground) 20%, transparent) 0px,
+            color-mix(in srgb, var(--primary-foreground) 20%, transparent) 9px,
             transparent 9px,
             transparent 18px
           );
@@ -133,18 +133,18 @@ export function InitialDictionaryDataLoader() {
       <div className="relative z-10 w-full max-w-lg flex flex-col items-center">
         {/* 顶部清晰 HUD 标签 */}
         <div className="text-center mb-8 flex flex-col items-center space-y-2.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold tracking-wider uppercase">
-            <Flame className="size-3.5 text-emerald-400" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-semibold tracking-wider uppercase">
+            <Flame className="size-3.5 text-primary" />
             <span>LINGUALOOP ENGINE BOOT</span>
-            <span className="size-1.5 rounded-full bg-emerald-400" />
+            <span className="size-1.5 rounded-full bg-primary" />
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <span>正在载入离线大词库</span>
-            <Sparkles className="size-5 text-emerald-400 inline-block" />
+            <Sparkles className="size-5 text-primary inline-block" />
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
             正在预装 10,289 个核心高频词汇，建立本地离线高速索引，开启毫秒级离线查词
           </p>
         </div>
@@ -155,12 +155,12 @@ export function InitialDictionaryDataLoader() {
           <div className="absolute -top-1 right-0.5 z-20 flex flex-col items-center pointer-events-none">
             <div className={`p-1.5 rounded-full border transition-colors duration-300 ${
               isCompleted 
-                ? 'bg-emerald-500 border-emerald-400 text-slate-950' 
-                : 'bg-slate-800 border-slate-700 text-slate-400'
+                ? 'bg-primary border-primary text-primary-foreground' 
+                : 'bg-muted border-border text-muted-foreground'
             }`}>
               <Flag className="size-3.5 fill-current" />
             </div>
-            <span className="text-[11px] font-mono font-bold tracking-wider text-slate-400 mt-0.5">FINISH</span>
+            <span className="text-[11px] font-mono font-bold tracking-wider text-muted-foreground mt-0.5">FINISH</span>
           </div>
 
           {/* 小象平稳移动层（高度锁定 h-16） */}
@@ -179,33 +179,33 @@ export function InitialDictionaryDataLoader() {
               </div>
 
               {/* 随动平稳实体小微投影 */}
-              <div className="w-7 h-1 rounded-full bg-slate-950/70 mt-0.5 scale-x-90" />
+              <div className="w-7 h-1 rounded-full bg-black/40 mt-0.5 scale-x-90" />
             </div>
           </div>
 
           {/* 进度条外壳（高度固定 h-4） */}
-          <div className="relative w-full h-4 rounded-full bg-slate-900 border border-slate-700 p-0.5 overflow-hidden">
+          <div className="relative w-full h-4 rounded-full bg-muted border border-border p-0.5 overflow-hidden">
             {/* 动态进度填充条（宽度平滑过渡） */}
             <div
-              className="h-full rounded-full bg-emerald-500 transition-all duration-500 ease-out relative"
+              className="h-full rounded-full bg-primary transition-all duration-500 ease-out relative"
               style={{ width: `${progressState.percentage}%` }}
             >
               {/* 斑马流动纹理 */}
               <div className="absolute inset-0 anim-stripes opacity-60" />
               {/* 前端清晰高亮线 */}
-              <div className="absolute right-0 top-0 bottom-0 w-1.5 rounded-r-full bg-white/90" />
+              <div className="absolute right-0 top-0 bottom-0 w-1.5 rounded-r-full bg-primary-foreground/80" />
             </div>
           </div>
 
           {/* 进度条下方清晰 HUD 行（高度固定 h-6，左侧图标外框固定 size-4，防推挤抖动） */}
           <div className="flex items-center justify-between mt-3 px-0.5 h-6">
             {/* 状态文案 */}
-            <div className="flex items-center gap-2 truncate text-xs text-slate-200 font-medium">
+            <div className="flex items-center gap-2 truncate text-xs text-foreground font-medium">
               <div className="size-4 shrink-0 flex items-center justify-center">
                 {isCompleted ? (
-                  <CheckCircle2 className="size-4 text-emerald-400" />
+                  <CheckCircle2 className="size-4 text-primary" />
                 ) : (
-                  <div className="size-2 rounded-full bg-emerald-400" />
+                  <div className="size-2 rounded-full bg-primary" />
                 )}
               </div>
               <span className="truncate font-sans tracking-wide">
@@ -214,16 +214,16 @@ export function InitialDictionaryDataLoader() {
             </div>
 
             {/* 百分比清晰纯色 HUD */}
-            <div className="flex items-baseline gap-0.5 shrink-0 font-mono text-lg font-bold text-emerald-400 tracking-tight">
+            <div className="flex items-baseline gap-0.5 shrink-0 font-mono text-lg font-bold text-primary tracking-tight">
               <span>{progressState.percentage}</span>
-              <span className="text-xs text-emerald-400/80 font-normal">%</span>
+              <span className="text-xs text-primary/80 font-normal">%</span>
             </div>
           </div>
 
           {/* 词数统计 HUD（结构永远常驻，高度锁定 h-4 mt-1.5，彻底解决快结束时突然多出一行导致的页面闪跳） */}
-          <div className="flex items-center justify-between px-0.5 mt-1.5 h-4 text-[12px] font-mono text-slate-400">
+          <div className="flex items-center justify-between px-0.5 mt-1.5 h-4 text-[12px] font-mono text-muted-foreground">
             <span>LOCAL DICTIONARY CACHE</span>
-            <span className="text-slate-300">
+            <span className="text-foreground/80">
               {progressState.totalWords
                 ? (progressState.processedWords
                     ? `${progressState.processedWords.toLocaleString()} / ${progressState.totalWords.toLocaleString()} 词`
@@ -234,7 +234,7 @@ export function InitialDictionaryDataLoader() {
         </div>
 
         {/* ======================= 清晰游戏小贴士卡片（高度固定 h-[62px]，多行切换不伸缩） ======================= */}
-        <div className="mt-6 p-3 px-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 max-w-lg w-full h-[62px] flex items-center justify-center text-center">
+        <div className="mt-6 p-3 px-4 rounded-xl bg-card border border-border text-xs text-foreground/80 max-w-lg w-full h-[62px] flex items-center justify-center text-center">
           <p className="leading-relaxed line-clamp-2">
             {GAME_TIPS[tipIndex]}
           </p>
