@@ -52,3 +52,6 @@ next-env.d.ts
 # pre-generated syllable audio pool & intermediate alignment cache (hosted on Aliyun OSS)
 /public/sounds/syllables/
 /scripts/master-syllables*.json
+# local agent skills & rules (not versioned)
+/.agent/
+/.agents/

@@ -17,6 +17,7 @@ import {
   extractJsonFromAiReply,
 } from '@/lib/aiPrompts'
 import { KNOWN_SYLLABLE_OVERRIDES } from '@/lib/syllables'
+import { isValidSyllableIpa, normalizeSyllableIpa, type SyllableAccent } from '@/lib/syllableAudio'
 
 export interface AiChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -611,17 +612,27 @@ export async function fetchAiDictionaryWordSyllables(
       .filter(Boolean)
   }
 
-  // 清理并校验逐音节 IPA（长度必须与 syllables 一致，否则丢弃以防错位）
-  const sanitizePhones = (phones: unknown, expectedLen: number): string[] | undefined => {
+  // 清理并校验逐音节 IPA（去掉斜杠和 (r) 括号，长度与 syllables 一致且每项过白名单正则）
+  const sanitizePhones = (
+    phones: unknown,
+    expectedLen: number,
+    accent: SyllableAccent
+  ): string[] | undefined => {
     if (!Array.isArray(phones) || phones.length !== expectedLen) return undefined
-    const cleaned = phones.map((p) =>
-      typeof p === 'string' ? p.replace(/^\/+|\/+$/g, '').trim() : ''
+    const cleaned = phones.map((p) => {
+      if (typeof p !== 'string') return ''
+      let s = p.replace(/^\/+|\/+$/g, '').replace(/\s+/g, '').trim()
+      s = accent === 'uk' ? s.replace(/\(r\)/gi, '') : s.replace(/\(r\)/gi, 'r')
+      return s
+    })
+    const allValid = cleaned.every(
+      (p) => Boolean(p) && isValidSyllableIpa(normalizeSyllableIpa(p, accent))
     )
-    return cleaned.every(Boolean) ? cleaned : undefined
+    return allValid ? cleaned : undefined
   }
   const sylLen = Array.isArray(entry.syllables) ? entry.syllables.length : 0
-  entry.syllablePhonesUs = sanitizePhones(entry.syllablePhonesUs, sylLen)
-  entry.syllablePhonesUk = sanitizePhones(entry.syllablePhonesUk, sylLen)
+  entry.syllablePhonesUs = sanitizePhones(entry.syllablePhonesUs, sylLen, 'us')
+  entry.syllablePhonesUk = sanitizePhones(entry.syllablePhonesUk, sylLen, 'uk')
 
   const silentIndices = entry.silentIndices
   if (

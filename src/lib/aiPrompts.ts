@@ -61,10 +61,9 @@ const AI_DICTIONARY_SYLLABLES_SYSTEM_PROMPT = `你是 LinguaLoop 的专业英语
 【音节切分核心法则（必须严格依据音标发音对齐划分，一个元音音位对应一个音节）⭐】
 1. 音节是发音的单位，不是词根词缀单位！切分必须严格依据给出的美音/英音音标中的元音音位数量与发音边界进行划分（音节数 == 音标元音数）。syllables.join('') 必须严格等于 name。
    - 例如 discover 音标为 /dɪˈskʌvə(r)/，应按发音切为 ["di", "sco", "ver"]，对应美音 ["dɪ", "ˈskʌ", "vər"]、英音 ["dɪ", "ˈskʌ", "və"]。
-2. syllablePhonesUs 与 syllablePhonesUk 必须与 syllables 长度严格一致、逐项对应，每项为不带斜杠的标准 IPA（保留重音符号 ˈ / ˌ），拼合后应还原整词读音。单音节词可返回长度为 1 的数组。
-   - 双写辅音（如 hap-py、din-ner、bet-ter）：第一个辅音为哑音不发音，唯一的辅音音素必须归属到后一个音节开头（如 happy -> ["hap", "py"] 对应 ["ˈhæ", "pi"]，严禁标成 ["ˈhæp", "i"]）。
 2. 两元音夹单辅音（V-CV 原则 / 最大声母原则 Maximal Onset）：
    - 当单个辅音夹在两个发音元音之间时，若该辅音在音标中作为后一个音节的发音起音声母（与后一元音相拼），该辅音【必须归入后一个音节】！
+   - 合法的词首辅音簇（如 sc、st、sp、tr、dr、br、gr、pl、pr、cl、cr、fl、fr、bl、gl）可整体归后（如 di-sco-ver、li-bra-ry）；非法词首辅音簇（如 ft、ct、pt）必须按 VC-CV 从中间切开，用闭音节锁住前一个短元音（如 of-ten，严禁切为 o-ften）。
    - ⚠️【绝对红线：元音 + r + 元音】：当字母 r 紧随元音且 r 后面跟发音元音时（如 orange 音标为 /ˈɔː.rɪndʒ/ 或 /ˈɒ.rɪndʒ/，/r/ 是第二音节的起音声母拼读 /ɪ/）：
      - orange 必须切分为 ["o", "range"]，绝对严禁切成 ["or", "ange"]！
      - 类似词切分示范：
@@ -78,9 +77,20 @@ const AI_DICTIONARY_SYLLABLES_SYSTEM_PROMPT = `你是 LinguaLoop 的专业英语
        - story -> ["sto", "ry"]
    - 只有当 r 后面接辅音或处于词尾时（r-controlled 元音，如 curly -> ["cur", "ly"]、garden -> ["gar", "den"]、morning -> ["mor", "ning"]），r 才归属前一个音节。
 3. 双辅音与复合词切分：
-   - 双写辅音（VC-CV，如 yel-low、hap-py、ap-ple、com-mand）：第一个辅音归前、第二个辅音归后。
+   - 双写辅音（VC-CV，如 yel-low、hap-py、ap-ple、com-mand、din-ner、bet-ter）：第一个辅音归前、第二个辅音归后。
    - 双字母一音（th、sh、ch、ph、wh）：整体发一个音，不能拆开，按发音归后（如 tea-cher、fa-ther）。
    - 复合词优先在子词边界切分（如 head-ache、pass-word、sun-flow-er）。
+
+【逐音节 IPA 对齐红线（syllablePhonesUs / syllablePhonesUk）⭐】
+1. 必须与 syllables 长度严格一致、逐项对应，每项为不带斜杠 /、不含括号 (r) 的标准 IPA（美音直接写 r，英音省略词尾不卷舌的 r，保留重音符号 ˈ / ˌ）；单音节词可返回长度为 1 的数组。
+2. ⚠️【双写辅音唯一音素必须归后】：双写辅音（如 hap-py、din-ner、bet-ter、traf-fic、cab-bage、sil-ly）中，前一个辅音为哑音不发音，唯一的辅音音素必须归属到后一个音节开头，严禁留在前一个音节末尾，也严禁两边重复标两遍：
+   - ✅ happy -> syllables: ["hap", "py"], us/uk: ["ˈhæ", "pi"]（❌ 严禁 ["ˈhæp", "i"] 或 ["ˈhæp", "pi"]）
+   - ✅ dinner -> syllables: ["din", "ner"], us: ["ˈdɪ", "nər"], uk: ["ˈdɪ", "nə"]
+   - ✅ traffic -> syllables: ["traf", "fic"], us/uk: ["ˈtræ", "fɪk"]
+   - 例外：真实发两遍音的复合词或前缀词可各发各的（如 room-mate -> ["ˈruːm", "meɪt"]、un-necessary -> ["ʌn", "ˈne", ...]）。
+3. ⚠️【含哑音词严禁重复边界辅音】：相邻音节交界处绝不能因哑音而重复写入同一个辅音音素：
+   - ✅ often -> syllables: ["of", "ten"], us: ["ˈɔːf", "ən"], uk: ["ˈɒf", "ən"], silentIndices: [2]（❌ 严禁 ["ˈɔːf", "fn"]）
+   - ✅ listen -> syllables: ["lis", "ten"], us/uk: ["ˈlɪs", "ən"], silentIndices: [3]（❌ 严禁 ["ˈlɪs", "sn"]）
 
 【哑音字母规则（silentIndices）】
 - 不发音字母记录其在单词中的 0-based 升序下标；

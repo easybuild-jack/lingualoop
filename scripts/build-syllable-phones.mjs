@@ -44,8 +44,11 @@ const SYSTEM_PROMPT = `你是专业的英语自然拼读（Phonics）与语音�
    - education (/ˌedʒuˈkeɪʃən/) -> syllables: ["e", "du", "ca", "tion"], us: ["ˌe", "dʒu", "ˈkeɪ", "ʃən"], uk: ["ˌe", "dʒu", "ˈkeɪ", "ʃən"]
    - orange (/ˈɔːrɪndʒ/) -> syllables: ["o", "range"], us: ["ˈɔː", "rɪndʒ"], uk: ["ˈɒ", "rɪndʒ"]
 3. us 和 uk 数组长度必须与 syllables 严格一致，每项为标准 IPA，不带斜杠 /，保留重音符号 ˈ / ˌ，不要含括号 (r)（美音直接写 r，英音省略词尾不卷舌的 r）。
-4. 如果单词本身是单音节词（如 black, cat, book, light），输出 syllables: ["word"]，us: ["..."]，uk: ["..."]（长度均为 1）。
-5. 严格只输出一个 JSON 对象，格式为：
+4. 严格避免以下两类音标错配：
+   - 双写辅音（如 hap-py、din-ner、bet-ter、traf-fic）：前一个辅音为哑音不发音，唯一辅音音素必须归后（happy -> ["ˈhæ", "pi"]，dinner -> ["ˈdɪ", "nər"] / ["ˈdɪ", "nə"]，严禁 ["ˈhæp", "i"] 或 ["ˈhæp", "pi"]；真实双发复合词如 room-mate 除外）。
+   - 含哑音或非法词首辅音簇（如 of-ten、lis-ten）：按 VC-CV 切分以锁住前一个短元音，且严禁在相邻音节重复同一个辅音音素（often -> ["of", "ten"], us: ["ˈɔːf", "ən"], uk: ["ˈɒf", "ən"]，严禁 ["ˈɔːf", "fn"]）。
+5. 如果单词本身是单音节词（如 black, cat, book, light），输出 syllables: ["word"]，us: ["..."]，uk: ["..."]（长度均为 1）。
+6. 严格只输出一个 JSON 对象，格式为：
 {
   "items": [
     {
