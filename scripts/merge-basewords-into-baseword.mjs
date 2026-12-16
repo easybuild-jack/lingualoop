@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
 // 把 public/dicts/basewords.json 中 design/docs/baseword.json 没有的单词追加进去（重复的跳过）
 // 用法：node scripts/merge-basewords-into-baseword.mjs [--dry-run]
 import fs from 'node:fs';

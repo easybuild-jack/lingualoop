@@ -151,6 +151,7 @@ LinguaLoop 是**原始碼公開（source-available）項目，並非 OSI 定義�
 - ✅ **容許**：個人學習，以及個人或家庭在無商業目的下自行部署使用。
 - 💼 **須事先取得作者書面授權**：公司使用、商業培訓機構使用、用於收費產品或服務、轉售，或將 LinguaLoop 作為託管服務 / 收費服務對外提供。
 - 📜 完整條款以 [LICENSE](./LICENSE) 檔案為準；本摘要如與 LICENSE 不一致，以 LICENSE 為準。
+- 🏷️ **必須保留聲明**：分發本軟件（或其任何部分）時，必須完整保留 [LICENSE](./LICENSE) 條款及 [NOTICE](./NOTICE) 中的 `Required Notice:` 聲明。
 - 📮 **商業授權**：請在 [Issues](https://github.com/easybuild-jack/lingualoop/issues) 中建立標題為「Commercial License Inquiry（商業授權查詢）」的 Issue 聯絡作者。
 
 ---

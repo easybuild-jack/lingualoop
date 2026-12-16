@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
 import type { Metadata, MetadataRoute } from 'next'
 
 /** 规范域名：部署时可用 NEXT_PUBLIC_SITE_URL 覆盖，不带结尾斜杠 */

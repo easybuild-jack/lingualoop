@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 应用皮肤（仅配色，不改布局/字号/间距）。
  * 任何与色彩相关的 token 都在这里集中维护，SkinApplier 会按当前选中
  * 的皮肤把这些值写进 documentElement 的 inline style 上；globals.css

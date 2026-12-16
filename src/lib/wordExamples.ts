@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
 import type { WordItem, WordExample } from '@/types'
 
 /** 预置常见词的高质量示范双语例句 */

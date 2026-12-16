@@ -151,6 +151,7 @@ LinguaLoop is **source-available, not open source** in the OSI sense. The source
 - ✅ **Allowed**: personal learning, and self-hosted use by yourself or your family, with no commercial purpose.
 - 💼 **Requires prior written authorization from the author**: use by companies, commercial training institutions, use in paid products or services, resale, or offering LinguaLoop as a hosted or paid service.
 - 📜 The full terms are in the [LICENSE](./LICENSE) file; if this summary and the LICENSE ever differ, the LICENSE prevails.
+- 🏷️ **Required Notice**: Any redistribution of this software (or any part of it) must retain the [LICENSE](./LICENSE) terms and the `Required Notice:` line in [NOTICE](./NOTICE).
 - 📮 **Commercial licensing**: please open an [Issue](https://github.com/easybuild-jack/lingualoop/issues) titled "Commercial License Inquiry" to contact the author.
 
 ---

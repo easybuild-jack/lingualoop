@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 离线批量预生成 IPA 音节音频池脚本（支持断点续传 + ffmpeg 首尾静音裁剪）
  *
  * 用法：

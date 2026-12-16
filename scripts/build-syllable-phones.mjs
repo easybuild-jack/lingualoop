@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 离线批量为官方词库生成「语音音节 + 美/英逐音节 IPA」对齐数据（DeepSeek API）
  *
  * 特性：
