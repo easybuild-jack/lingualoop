@@ -1,7 +1,13 @@
-import { buildPageMetadata } from '@/lib/seo'
+import { buildPageMetadata, SEO_ROUTES } from '@/lib/seo'
+import { RouteBreadcrumb } from '@/components/seo/RouteBreadcrumb'
 
 export const metadata = buildPageMetadata('/learn')
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children
+  return (
+    <>
+      <RouteBreadcrumb items={[{ name: SEO_ROUTES['/learn'].name, path: '/learn' }]} />
+      {children}
+    </>
+  )
 }

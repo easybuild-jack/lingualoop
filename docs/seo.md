@@ -21,22 +21,23 @@
 
 | 路由 | 页面名 / 标题 | 收录 |
 | --- | --- | --- |
-| `/` | 林瓜鲁普 LinguaLoop — 您的私人专属英语学习搭子 | 是 |
-| `/phonetics/learn` | 音标学习 | 是 |
-| `/phonetics` | 音标与发音 | 是 |
-| `/books` | 英语词库 | 是 |
-| `/learn` | 单词学习 | 是 |
-| `/dictation` | 默写练习 | 是 |
-| `/roots` | 词根词缀 | 是 |
-| `/grammar` | 英语语法 | 是 |
-| `/dictionary` | 英语词典 | 是 |
-| `/reading` | 双语阅读 | 是 |
-| `/radio` | 听力广场 | 是 |
-| `/translate` | 句子翻译 | 是 |
+| `/` | 林瓜鲁普 LinguaLoop — 免费在线背单词、音标拼读与 AI 练口语网站 | 是 |
+| `/phonetics/learn` | 48个国际音标学习 | 是 |
+| `/phonetics` | 音标与自然拼读练习 | 是 |
+| `/books` | 英语词库与单词书 | 是 |
+| `/learn` | 在线背单词与自然拼读 | 是 |
+| `/dictation` | 英语单词听写与默写 | 是 |
+| `/roots` | 英语词根词缀图谱 | 是 |
+| `/grammar` | 可视化英语语法 | 是 |
+| `/dictionary` | 离线英语词典查询 | 是 |
+| `/reading` | 中英双语阅读与音标对照 | 是 |
+| `/radio` | 英语听力与磨耳朵广场 | 是 |
+| `/translate` | 英语句子翻译与写作练习 | 是 |
+| `/speaking` | AI 英语口语陪练与场景对话 | 是 |
 | `/login` | 登录 | 否（noindex） |
 | `/errors` | 生错词本 | 否（noindex） |
 
-AI 口语陪练是全局悬浮窗，没有独立路由，因此不单独建页面。各页描述见 `src/lib/seo.ts` 的 `SEO_ROUTES`。
+`/speaking` 为独立 SSR 专题落地页，展示口语场景目录与 FAQ，并提供一键唤起全局口语悬浮窗的入口。各页描述见 `src/lib/seo.ts` 的 `SEO_ROUTES`。
 
 ## 技术要点
 
@@ -44,8 +45,9 @@ AI 口语陪练是全局悬浮窗，没有独立路由，因此不单独建页�
 - **域名**：`NEXT_PUBLIC_SITE_URL` 覆盖规范域名，默认 `https://www.lingualoop.com.cn`。这是构建期变量，修改后需重新构建。
 - **根 layout**（`src/app/layout.tsx`）：`metadataBase`、`title.default` + `title.template`、`description`、`keywords`、`canonical`、Open Graph（`zh_CN`）、Twitter `summary`、`robots`，保留原有 PWA manifest 与图标。
 - **模块页**：学习模块多是 client 组件，元数据写在各路由的 `layout.tsx`（只透传 children），页面本身不改。子级的 `openGraph` / `twitter` 会整体覆盖父级，`canonical` 会被继承，所以 `buildPageMetadata` 每页都给出完整的 canonical、OG 和 Twitter 字段。
-- **OG 图**：暂不提供自定义 OG / Twitter 分享图，元数据中不含 `images` 字段。
-- **结构化数据**：首页输出 `WebSite` + `SoftwareApplication`（`@graph`），`alternateName` 包含林瓜鲁普及别名。
+- **OG 图**：通过 `src/app/opengraph-image.tsx` 动态生成 1200×630 预览图（`/opengraph-image`）。
+- **结构化数据**：首页输出 `WebSite` + `SoftwareApplication` + `FAQPage`（`@graph`），`alternateName` 包含林瓜鲁普及别名；所有可收录二级页面均通过 `RouteBreadcrumb` 输出 `BreadcrumbList`；`/speaking` 额外输出口语专题 `FAQPage`。
+- **GEO（AI 搜索优化）**：站点根目录提供 `public/llms.txt`（`https://www.lingualoop.com.cn/llms.txt`），面向 DeepSeek / 豆包 / Kimi / ChatGPT / Perplexity 等大模型提供结构化产品摘要、核心页面链接与 FAQ。
 - **robots.txt**（`src/app/robots.ts`）：对所有爬虫（含 Baiduspider）`Allow: /`，只禁止 `/api/`、`/login`、`/errors`，并声明 sitemap。
 - **sitemap.xml**（`src/app/sitemap.ts`）：首页与全部可收录的模块页，不含 noindex 页面。
 - **manifest**：`public/manifest.json` 的名称与描述已同步新文案。

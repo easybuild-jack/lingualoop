@@ -1,19 +1,12 @@
-import { breadcrumbJsonLd, buildPageMetadata } from '@/lib/seo'
+import { buildPageMetadata, SEO_ROUTES } from '@/lib/seo'
+import { RouteBreadcrumb } from '@/components/seo/RouteBreadcrumb'
 
 export const metadata = buildPageMetadata('/grammar')
-
-const jsonLd = breadcrumbJsonLd([
-  { name: '首页', path: '/' },
-  { name: '英语语法', path: '/grammar' },
-])
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-      />
+      <RouteBreadcrumb items={[{ name: SEO_ROUTES['/grammar'].name, path: '/grammar' }]} />
       {children}
     </>
   )
