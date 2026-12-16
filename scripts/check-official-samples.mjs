@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 校验官方示例（视频 + 句库）的数据结构与可练习性，新增一集官方示例后跑一遍。
  *
  * - 句库：id 唯一、isOfficial、scenario = 官方示例、totalSentences 与句数一致；

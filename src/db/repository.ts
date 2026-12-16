@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 数据访问层（Repository）。
  *
  * 上层业务代码（页面、store、db/index.ts 的业务函数）只认这里的接口，

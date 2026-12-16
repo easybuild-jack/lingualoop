@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
 import { DEFAULT_READING_ARTICLES, type ReadingArticle } from '@/resources/readingData'
 import { isCloudMode } from '@/core/cloud/config'
 import { reportCloudError } from '@/core/cloud/notices'

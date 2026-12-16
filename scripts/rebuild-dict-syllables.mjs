@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 按 word-data-builder skill 的音节规则（.cursor/skills/word-data-builder/RULES.md §3）
  * 为官方词库重算 syllables：
  *   - 美音元音音位数为硬约束（ir/yr/our 的 aɪə/aʊə 三合元音算 1 个，成音节辅音 +1）

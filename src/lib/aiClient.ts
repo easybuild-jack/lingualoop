@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * OpenAI 兼容协议大模型客户端
  * 支持 DeepSeek、字节豆包 (Doubao/Ark)、ChatGPT/OpenAI、通义千问 (Qwen) 以及各类自定义中转/本地端点 (Ollama 等)
  *

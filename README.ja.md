@@ -151,6 +151,7 @@ LinguaLoop は **OSI の定義する「オープンソース」ではなく、�
 - ✅ **利用可能**：個人での学習、および個人・家族による非商用目的のセルフホスティング。
 - 💼 **作者の事前の書面許諾が必要**：企業での利用、営利の教育・研修機関での利用、有料の製品・サービスへの組み込み、再販売、ホスティングサービスや有料サービスとしての LinguaLoop の提供。
 - 📜 正式な条件は [LICENSE](./LICENSE) ファイルをご確認ください。本概要と LICENSE が異なる場合は LICENSE が優先されます。
+- 🏷️ **必須表示（Required Notice）**：本ソフトウェア（またはその一部）を再配布する場合は、[LICENSE](./LICENSE) の条件および [NOTICE](./NOTICE) 内の `Required Notice:` 表記をそのまま保持する必要があります。
 - 📮 **商用ライセンス**：[Issues](https://github.com/easybuild-jack/lingualoop/issues) にて「Commercial License Inquiry」というタイトルの Issue を作成し、作者にお問い合わせください。
 
 ---

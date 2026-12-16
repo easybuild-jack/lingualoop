@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 本机敏感凭据（API Key / Access Token / Supabase anon key）的本地加密存储工具。
  *
  * - 所有密钥仅存本机浏览器 localStorage，绝不上传云端数据库；

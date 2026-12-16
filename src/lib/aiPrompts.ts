@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * LinguaLoop AI 核心提示词工程库
  * 涵盖两大核心使用场景：
  * 1. 智能问答场景：高级英语老师（专属英语导师，拒绝一切非英语学习话题）

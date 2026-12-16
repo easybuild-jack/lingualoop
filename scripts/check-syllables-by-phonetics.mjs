@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
+ */
+
+/**
  * 按音标校验 basewords.json 的音节切分（用户规则：一个元音音位 = 一个音节）。
  *
  * L1 硬校验：syllables 的音节数必须等于音标（uk/us）中的元音音位数。
