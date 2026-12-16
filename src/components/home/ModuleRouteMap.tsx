@@ -29,7 +29,7 @@ const STATIONS = [
     icon: Repeat,
     stops: [
       { label: '生错词本', desc: '三连对靶向清零', href: '/errors' },
-      { label: '单词查询', desc: '5 万词离线秒查', href: '/dictionary' },
+      { label: '单词查询', desc: '1 万+ 词离线秒查 + AI 补全', href: '/dictionary' },
       { label: '词库管理', desc: 'CET / 考研 / IT 自由导入', href: '/books' },
     ],
   },
