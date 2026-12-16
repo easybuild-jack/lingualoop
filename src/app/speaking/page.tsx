@@ -9,8 +9,8 @@ const GROUPS: Array<SpeakingScenario['group']> = ['日常', '旅行', '职场', 
 
 const SPEAKING_FAQS = [
   {
-    q: '林瓜鲁普（LinguaLoop）的 AI 英语口语陪练免费吗？',
-    a: '网站本身的 AI 口语陪练功能完全免费开放，无需购买会员。你只需在设置中填入自己的大模型 / TTS / ASR API Key（BYOK 模式），即可无限次练习。',
+    q: '如何开启林瓜鲁普（LinguaLoop）的 AI 英语口语陪练？',
+    a: '打开页面点击进入任意场景即可体验。在设置中填入你自己的大模型 / TTS / ASR API Key（BYOK 模式）即可进行连续语音对话练习，无需繁琐配置。',
   },
   {
     q: '支持哪些英语口语练习场景？',
@@ -99,7 +99,7 @@ export default function SpeakingPage() {
         </div>
         <div className="rounded-xl border border-border/70 bg-card/50 p-5 space-y-2">
           <ShieldCheck className="size-5 text-primary" />
-          <h2 className="text-base font-semibold text-foreground">免会员 · 本地隐私优先</h2>
+          <h2 className="text-base font-semibold text-foreground">BYOK · 本地隐私优先</h2>
           <p className="text-xs leading-relaxed text-muted-foreground">
             支持自定义接入主流大模型与语音引擎（BYOK），密钥仅加密保存在浏览器本地，无服务端留存。
           </p>

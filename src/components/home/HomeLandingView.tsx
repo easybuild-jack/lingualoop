@@ -279,7 +279,7 @@ export function HomeLandingView() {
                   href="/learn"
                   className="h-11 px-6 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium inline-flex items-center gap-2 transition-all hover:-translate-y-0.5"
                 >
-                  <span>免费开始学习</span>
+                  <span>开始学习</span>
                   <ArrowRight className="size-4" />
                 </Link>
                 <a
@@ -710,7 +710,7 @@ export function HomeLandingView() {
           <div className="flex items-center gap-2">
             <img src="/logo111.png" alt="LinguaLoop" className="size-5 object-contain" />
             <span className="font-serif text-sm text-foreground">LinguaLoop</span>
-            <span>· 源码公开 · 个人非商业使用免费</span>
+            <span>· 源码公开 · 个人非商用</span>
           </div>
           <div className="flex items-center gap-4">
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground inline-flex items-center gap-1.5 transition-colors">
