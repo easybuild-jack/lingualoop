@@ -58,7 +58,7 @@ const NAV_ANCHORS = [
 const STATS = [
   { value: '5', label: '项技能 听说读写译' },
   { value: '12', label: '个学习模块' },
-  { value: '5 万+', label: '离线词条' },
+  { value: '1 万+', label: '基础离线词条 · 支持自定义导入' },
   { value: '代码开源', label: '源码公开可查' },
 ]
 

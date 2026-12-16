@@ -31,9 +31,9 @@ Most English apps split learning into disconnected fragments — one app for fla
 
 > **Build the Foundation → Immerse in Input → Activate Output** — so you can truly **understand, speak, read, and write**.
 
-| 5 Core Skills | 12 Learning Modules | 50,000+ Offline Entries | Source Available |
+| 5 Core Skills | 12 Learning Modules | 10,000+ Base Offline Entries | Source Available |
 | :---: | :---: | :---: | :---: |
-| Listening · Speaking · Reading · Writing · Translation | End-to-end connected loop | Built-in local dictionary | Free for personal use & self-hosting |
+| Listening · Speaking · Reading · Writing · Translation | End-to-end connected loop | Base decks + custom import | Free for personal use & self-hosting |
 
 ---
 
@@ -49,7 +49,7 @@ Most English apps split learning into disconnected fragments — one app for fla
 | Stage | Modules & Highlights |
 | --- | --- |
 | **1. Foundation · Sound & Vocab** | **IPA Learning** (48 phonetic symbols + 42 phonics combos, tap to hear) · **IPA Practice** (built-in IPA keyboard drills) · **Word Learning** (syllable breakdown & etymology typing) · **Roots & Affixes** (cognate word family map) |
-| **2. Retention & Tools** | **Mistake & Starred Book** (**3-in-a-row streak** anti-illusion mastery) · **Offline Dictionary** (50,000+ entries instant lookup + AI enrichment) · **Deck Manager** (CET-4/6, Kaoyan, Essential 4000, IT English + CSV/TXT/JSON custom import) |
+| **2. Retention & Tools** | **Mistake & Starred Book** (**3-in-a-row streak** anti-illusion mastery) · **Offline Dictionary** (10,000+ base entries instant lookup + AI enrichment) · **Deck Manager** (5 built-in base decks: Basic, CET-4/6, Kaoyan, Essential 4000, IT English — with Business & Foreign Trade planned — plus CSV/TXT/JSON custom import so you decide what to learn) |
 | **3. Input · Listen & Read** | **Listening Plaza** (phrases, dialogues & English radio with speed control & bilingual subtitles) · **Bilingual Reading** (**IPA / English / Chinese 3-line view**, click any word to look up & pronounce) · **Visual Grammar** (parts of speech, 16 tenses & syntax derivation) |
 | **4. Output · Write & Speak** | **Blind Dictation** (listen & spell from memory) · **Sentence Translation** (keyword warmup → full-sentence typing → word-by-word grammar analysis) · **AI Speaking Partner** (coffee shop, travel, tech interview & IELTS role-play with instant grammar & pronunciation feedback) |
 
@@ -68,7 +68,7 @@ Most English apps split learning into disconnected fragments — one app for fla
 
 | Mode | What You Get |
 | --- | --- |
-| 📴 **Offline Ready** | 50,000+ dictionary entries & built-in decks load locally; install as a PWA and study without internet. |
+| 📴 **Offline Ready** | 10,000+ base dictionary entries & 5 built-in starter decks (24,000+ deck items) load locally; install as a PWA and study without internet. |
 | 🔄 **Cross-Device Sync** | Connect your own Supabase database to sync decks, mistake books, and progress across devices. |
 | 👥 **Team & Family Sharing** | Per-account progress isolation with flexible **Shared / Personal** visibility for decks, sentences, articles, and videos — learn and curate together. |
 | ✨ **Fully Personalized (BYOK)** | Import your own study materials, switch themes & shortcuts, and plug in your own LLM / TTS / ASR keys (stateless proxy, zero server storage). |
