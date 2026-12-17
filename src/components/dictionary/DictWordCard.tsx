@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { Scissors, Combine, Star } from 'lucide-react'
 import type { WordItem } from '@/types'
-import { WordCardShell } from '@/components/typing/WordCardShell'
+import { WordCardShell, WORD_CARD_HEADER_BUTTON_CLASS } from '@/components/typing/WordCardShell'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useEnsureAiWordSections, type AiWordSection } from '@/hooks/useEnsureAiWordSections'
 import {
@@ -11,7 +11,6 @@ import {
   WordPhonetics,
   WordMeaning,
   WordContextPanels,
-  WORD_HEADER_BUTTON_CLASS,
   type WordContextTab,
 } from '@/components/word/WordDisplay'
 
@@ -45,8 +44,8 @@ export function DictWordCard({
       <button
         type="button"
         onClick={() => setIsSplit(!isSplit)}
-        className={`${WORD_HEADER_BUTTON_CLASS} ${
-          isSplit ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+        className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
+          isSplit ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
         }`}
         title={isSplit ? '合并单词' : '音节切分'}
         aria-label={isSplit ? '合并单词' : '音节切分'}
@@ -66,8 +65,8 @@ export function DictWordCard({
           // 刷新 store 中的加星列表
           useWorkspaceStore.getState().syncStarredWordIds()
         }}
-        className={`${WORD_HEADER_BUTTON_CLASS} ${
-          isStarred ? 'text-amber-400 hover:text-amber-300' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+        className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
+          isStarred ? 'text-amber-400 hover:text-amber-300 bg-amber-400/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
         }`}
         title={isStarred ? '已在生词本（点击移出）' : '一键加入生词本'}
         aria-label={isStarred ? '移出生词本' : '加入生词本'}

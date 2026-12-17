@@ -39,6 +39,11 @@ import { LiquidLightCard } from '@/components/ui/LiquidLightCard'
 /** 源码仓库地址（浏览器访问用，克隆地址为 https://github.com/easybuild-jack/lingualoop.git） */
 const GITHUB_REPO_URL = 'https://github.com/easybuild-jack/lingualoop'
 
+/** 作者微信 / 微信公众号二维码（透明蒙版，颜色跟随主题主色） */
+const WECHAT_QR_SRC = '/wechat-qr-mask.png'
+const WECHAT_NICKNAME = 'EB-JACK'
+const OFFICIAL_ACCOUNT_QR_SRC = '/wechat-official-qr-mask.png'
+
 function GithubIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
@@ -53,6 +58,7 @@ const NAV_ANCHORS = [
   { label: '口语陪练', href: '#speaking' },
   { label: '产品体验', href: '#preview' },
   { label: '全部功能', href: '#modules' },
+  { label: '联系我', href: '#contact' },
 ]
 
 const STATS = [
@@ -170,6 +176,26 @@ function SectionHeading({ eyebrow, title, desc }: { eyebrow: string; title: Reac
       <h2 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-foreground leading-tight">{title}</h2>
       {desc && <p className="mt-4 text-sm sm:text-base text-muted-foreground leading-relaxed">{desc}</p>}
     </Reveal>
+  )
+}
+
+function QrMask({ src, label }: { src: string; label: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className="size-32 sm:size-44 bg-primary transition-colors duration-300"
+      style={{
+        WebkitMaskImage: `url(${src})`,
+        WebkitMaskSize: 'contain',
+        WebkitMaskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center',
+        maskImage: `url(${src})`,
+        maskSize: 'contain',
+        maskRepeat: 'no-repeat',
+        maskPosition: 'center',
+      }}
+    />
   )
 }
 
@@ -702,6 +728,40 @@ export function HomeLandingView() {
             <ModuleRouteMap />
           </div>
         </section>
+
+        {/* ==================== 9. 联系我 ==================== */}
+        <section id="contact" className="scroll-mt-16 border-t border-border">
+          <div className="max-w-[1240px] mx-auto px-5 sm:px-8 py-20">
+            <Reveal>
+              <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 flex flex-col lg:flex-row items-center gap-8 lg:gap-10">
+                <div className="flex-1 text-center lg:text-left">
+                  <div className="text-xs font-mono uppercase tracking-[0.25em] text-primary">Contact</div>
+                  <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">联系我</h2>
+                  <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl">
+                    使用中遇到问题、有功能建议，或者想交流英语学习方法，欢迎扫码添加我的作者微信，或关注我的微信公众号。
+                  </p>
+                </div>
+                <div className="shrink-0 flex flex-wrap items-start justify-center gap-x-6 gap-y-7 sm:gap-x-10">
+                  <figure className="flex flex-col items-center gap-2">
+                    <QrMask src={WECHAT_QR_SRC} label={`作者微信二维码（${WECHAT_NICKNAME}）`} />
+                    <figcaption className="text-xs text-muted-foreground flex flex-col items-center gap-0.5">
+                      <span className="text-sm font-semibold text-foreground">作者微信</span>
+                      <span>{WECHAT_NICKNAME}</span>
+                      <span className="text-foreground/80">请注明来意</span>
+                    </figcaption>
+                  </figure>
+                  <figure className="flex flex-col items-center gap-2">
+                    <QrMask src={OFFICIAL_ACCOUNT_QR_SRC} label="微信公众号二维码" />
+                    <figcaption className="text-xs text-muted-foreground flex flex-col items-center gap-0.5">
+                      <span className="text-sm font-semibold text-foreground">微信公众号</span>
+                      <span>扫码关注</span>
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
       </main>
 
       {/* ==================== 底部栏 ==================== */}
@@ -713,6 +773,9 @@ export function HomeLandingView() {
             <span>· 源码公开 · 个人非商用</span>
           </div>
           <div className="flex items-center gap-4">
+            <a href="#contact" className="hover:text-foreground transition-colors">
+              联系我
+            </a>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground inline-flex items-center gap-1.5 transition-colors">
               <GithubIcon className="size-3.5" />
               <span>GitHub</span>

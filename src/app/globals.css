@@ -95,6 +95,25 @@
   --mascot-filter: hue-rotate(80deg) saturate(0.95) brightness(0.95);
 }
 
+:root[data-skin="lavender-dusk"] {
+  --background: #120F1C;
+  --foreground: #F4EFFA;
+  --sidebar-bg: #1B162A;
+  --card: rgba(255, 255, 255, 0.045);
+  --card-foreground: #F4EFFA;
+  --primary: #C9A7FF;
+  --primary-hover: #DDC4FF;
+  --primary-rgb: 201 167 255;
+  --secondary: #241C33;
+  --secondary-foreground: #F4EFFA;
+  --border: rgba(201, 167, 255, 0.15);
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #B3A6C9;
+  --ring: #C9A7FF;
+  --logo-filter: hue-rotate(98deg) saturate(0.72) brightness(1.12);
+  --mascot-filter: hue-rotate(83deg) saturate(0.78) brightness(1);
+}
+
 :root[data-skin="pale-mist"] {
   --background: #EAF1EF;
   --foreground: #182624;
@@ -137,6 +156,28 @@
   --ring: #7FA921;
   --logo-filter: hue-rotate(-80deg) saturate(0.95) brightness(0.95);
   --mascot-filter: hue-rotate(-80deg) saturate(0.95) brightness(0.95);
+}
+
+:root[data-skin="berry-cream"] {
+  --background: #FBF3F5;
+  --foreground: #2C1D24;
+  --sidebar-bg: #F5E7EC;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-foreground: #2C1D24;
+  --primary: #AF4D6E;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #9E4160;
+  --primary-rgb: 175 77 110;
+  --secondary: #F0DDE4;
+  --secondary-foreground: #2C1D24;
+  --muted: rgba(175, 77, 110, 0.07);
+  --muted-foreground: #8A6773;
+  --accent: #C2724F;
+  --accent-foreground: #FFFFFF;
+  --border: rgba(175, 77, 110, 0.16);
+  --ring: #AF4D6E;
+  --logo-filter: hue-rotate(175deg) saturate(0.82) brightness(0.82);
+  --mascot-filter: hue-rotate(165deg) saturate(0.78) brightness(0.95);
 }
 
 /* Tailwind v4 只认 @theme 里注册的令牌，缺了这层 bg-primary / text-accent 等工具类不会被生成 */
@@ -356,7 +397,7 @@
   }
 }
 
-/* 浅色皮肤（淡雾青 / 酪梨青灰）玻璃卡片高光与柔影 */
+/* 浅色皮肤（淡雾青 / 酪梨青灰 / 莓果奶霜）玻璃卡片高光与柔影 */
 :root[data-skin="pale-mist"] {
   --glass-highlight: #ffffff;
   --glass-card-shadow: 0 12px 28px -14px rgba(24, 52, 48, 0.12);
@@ -367,6 +408,12 @@
   --glass-highlight: #ffffff;
   --glass-card-shadow: 0 12px 28px -14px rgba(48, 60, 42, 0.11);
   --glass-card-hover-shadow: 0 20px 42px -14px rgba(48, 60, 42, 0.16);
+}
+
+:root[data-skin="berry-cream"] {
+  --glass-highlight: #ffffff;
+  --glass-card-shadow: 0 12px 28px -14px rgba(175, 77, 110, 0.12);
+  --glass-card-hover-shadow: 0 20px 42px -14px rgba(175, 77, 110, 0.17);
 }
 
 /* 音节纯文字亮度扫描动效：极轻柔的由暗渐进变亮，过渡舒缓平静 */
@@ -510,9 +557,9 @@
 
 @media (prefers-color-scheme: light) {
 
-  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]) .phonics-highlight,
-  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]) .text-amber-400,
-  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]) .text-amber-500 {
+  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]):not([data-skin="lavender-dusk"]) .phonics-highlight,
+  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]):not([data-skin="lavender-dusk"]) .text-amber-400,
+  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]):not([data-skin="lavender-dusk"]) .text-amber-500 {
     color: #B45309 !important;
     text-shadow: none !important;
     filter: none !important;
@@ -925,6 +972,197 @@
   stroke: rgba(24, 52, 48, 0.14) !important;
 }
 
+/* ---------------------------------------------------------------------------
+   莓果奶霜（berry-cream）奶油粉浅色模式专属适配规则
+   核心色系：奶油粉底(#FBF3F5) + 莓果玫瑰(#AF4D6E) + 深莓字(#2C1D24)
+   --------------------------------------------------------------------------- */
+:root[data-skin="berry-cream"] {
+  color-scheme: light;
+}
+
+:root[data-skin="berry-cream"] body {
+  color: #2C1D24;
+}
+
+:root[data-skin="berry-cream"] h1,
+:root[data-skin="berry-cream"] h2,
+:root[data-skin="berry-cream"] h3,
+:root[data-skin="berry-cream"] h4 {
+  color: #2C1D24;
+}
+
+:root[data-skin="berry-cream"] .text-white,
+:root[data-skin="berry-cream"] [class*="text-white"] {
+  color: #2C1D24 !important;
+}
+
+:root[data-skin="berry-cream"] .text-gray-100 {
+  color: #2C1D24 !important;
+}
+
+:root[data-skin="berry-cream"] .text-gray-200 {
+  color: #4A323B !important;
+}
+
+:root[data-skin="berry-cream"] .text-gray-300 {
+  color: #5C414C !important;
+}
+
+:root[data-skin="berry-cream"] .text-gray-400,
+:root[data-skin="berry-cream"] .text-gray-500,
+:root[data-skin="berry-cream"] .text-\[\#9CA3AF\],
+:root[data-skin="berry-cream"] [class*="text-\[\#9CA3AF\]"],
+:root[data-skin="berry-cream"] .text-muted-foreground,
+:root[data-skin="berry-cream"] [class*="text-muted-foreground"] {
+  color: #8A6773 !important;
+}
+
+:root[data-skin="berry-cream"] button.bg-primary,
+:root[data-skin="berry-cream"] button.bg-primary *,
+:root[data-skin="berry-cream"] .btn-primary,
+:root[data-skin="berry-cream"] .btn-primary *,
+:root[data-skin="berry-cream"] .bg-primary:not([class*="/"]),
+:root[data-skin="berry-cream"] .bg-primary:not([class*="/"]) *,
+:root[data-skin="berry-cream"] button.bg-destructive,
+:root[data-skin="berry-cream"] button.bg-destructive *,
+:root[data-skin="berry-cream"] .bg-destructive:not([class*="/"]),
+:root[data-skin="berry-cream"] .bg-destructive:not([class*="/"]) *,
+:root[data-skin="berry-cream"] [class*="bg-rose-"]:not([class*="/"]),
+:root[data-skin="berry-cream"] [class*="bg-rose-"]:not([class*="/"]) *,
+:root[data-skin="berry-cream"] [class*="bg-green-600"]:not([class*="/"]),
+:root[data-skin="berry-cream"] [class*="bg-green-600"]:not([class*="/"]) * {
+  color: #FFFFFF !important;
+}
+
+:root[data-skin="berry-cream"] .text-primary {
+  color: #AF4D6E !important;
+}
+
+:root[data-skin="berry-cream"] .text-destructive {
+  color: #DC2626 !important;
+}
+
+:root[data-skin="berry-cream"] .text-destructive\/40 {
+  color: rgba(220, 38, 38, 0.45) !important;
+}
+
+:root[data-skin="berry-cream"] .text-primary\/35 {
+  color: rgba(175, 77, 110, 0.40) !important;
+}
+
+:root[data-skin="berry-cream"] .phonics-highlight,
+:root[data-skin="berry-cream"] .text-amber-400,
+:root[data-skin="berry-cream"] [class*="text-amber-400"],
+:root[data-skin="berry-cream"] [class*="text-amber-300"] {
+  color: #B45309 !important;
+  text-shadow: none !important;
+  text-decoration-color: #D97706 !important;
+}
+
+:root[data-skin="berry-cream"] .phonics-pattern-title {
+  color: #A15507 !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+:root[data-skin="berry-cream"] .border-white\/5,
+:root[data-skin="berry-cream"] .border-white\/10,
+:root[data-skin="berry-cream"] .border-white\/15,
+:root[data-skin="berry-cream"] .border-white\/20,
+:root[data-skin="berry-cream"] [class*="border-white/"],
+:root[data-skin="berry-cream"] [class*="divide-white/"]>* {
+  border-color: rgba(175, 77, 110, 0.16) !important;
+}
+
+:root[data-skin="berry-cream"] .bg-white\/5,
+:root[data-skin="berry-cream"] .bg-white\/\[0\.02\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.025\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.03\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.04\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.05\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.06\],
+:root[data-skin="berry-cream"] .bg-white\/\[0\.08\],
+:root[data-skin="berry-cream"] [class*="bg-white/"] {
+  background-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+:root[data-skin="berry-cream"] .hover\:bg-white\/\[0\.06\]:hover,
+:root[data-skin="berry-cream"] .hover\:bg-white\/\[0\.08\]:hover,
+:root[data-skin="berry-cream"] .hover\:bg-white\/\[0\.1\]:hover,
+:root[data-skin="berry-cream"] .hover\:bg-white\/\[0\.12\]:hover,
+:root[data-skin="berry-cream"] .hover\:bg-white\/10:hover,
+:root[data-skin="berry-cream"] .hover\:bg-white\/5:hover,
+:root[data-skin="berry-cream"] [class*="hover:bg-white/"]:hover {
+  background-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+:root[data-skin="berry-cream"] .glass-card {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 14px 32px -14px rgba(175, 77, 110, 0.12) !important;
+}
+
+:root[data-skin="berry-cream"] .glass-panel {
+  background: rgba(255, 250, 251, 0.90) !important;
+  border-color: rgba(255, 255, 255, 0.90) !important;
+}
+
+:root[data-skin="berry-cream"] aside[data-sidebar] {
+  background: #F5E7EC !important;
+  border-color: rgba(175, 77, 110, 0.14) !important;
+}
+
+:root[data-skin="berry-cream"] .bg-sidebar {
+  background-color: #F5E7EC !important;
+  color: #2C1D24 !important;
+}
+
+:root[data-skin="berry-cream"] .bg-\[\#12141A\],
+:root[data-skin="berry-cream"] [class*="bg-\[\#12141A\]"],
+:root[data-skin="berry-cream"] .bg-\[\#181B22\],
+:root[data-skin="berry-cream"] [class*="bg-\[\#181B22\]"] {
+  background-color: rgba(255, 251, 252, 0.96) !important;
+  border-color: rgba(175, 77, 110, 0.18) !important;
+  box-shadow: 0 18px 42px -12px rgba(175, 77, 110, 0.16) !important;
+  color: #2C1D24 !important;
+}
+
+:root[data-skin="berry-cream"] .word-lookup-card,
+:root[data-skin="berry-cream"] .word-lookup-arrow,
+:root[data-skin="berry-cream"] .tooltip-box {
+  background-color: rgba(255, 251, 252, 0.97) !important;
+  border-color: rgba(175, 77, 110, 0.15) !important;
+  color: #2C1D24 !important;
+  box-shadow: 0 16px 40px rgba(175, 77, 110, 0.15) !important;
+}
+
+:root[data-skin="berry-cream"] input,
+:root[data-skin="berry-cream"] textarea {
+  color: #2C1D24 !important;
+}
+
+:root[data-skin="berry-cream"] input::placeholder,
+:root[data-skin="berry-cream"] textarea::placeholder {
+  color: #8A6773 !important;
+}
+
+:root[data-skin="berry-cream"] ::-webkit-scrollbar-thumb {
+  background: rgba(175, 77, 110, 0.24) !important;
+}
+
+:root[data-skin="berry-cream"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(175, 77, 110, 0.44) !important;
+}
+
+:root[data-skin="berry-cream"] .progress-track {
+  background-color: rgba(175, 77, 110, 0.12) !important;
+  border-color: rgba(175, 77, 110, 0.18) !important;
+}
+
+:root[data-skin="berry-cream"] .progress-ring-track {
+  stroke: rgba(175, 77, 110, 0.18) !important;
+}
+
 /* 语法研习页沿用词库管理页的可读字号下限（与全局一样抬一号） */
 .grammar-page [class~="text-[10px]"],
 .grammar-page [class~="text-[11px]"],
@@ -997,16 +1235,18 @@
 
 :root[data-skin="pale-mist"] .grammar-keyword,
 :root[data-skin="avocado-cream"] .grammar-keyword,
+:root[data-skin="berry-cream"] .grammar-keyword,
 :root[data-skin="pale-mist"] .grammar-page .grammar-keyword,
-:root[data-skin="avocado-cream"] .grammar-page .grammar-keyword {
+:root[data-skin="avocado-cream"] .grammar-page .grammar-keyword,
+:root[data-skin="berry-cream"] .grammar-page .grammar-keyword {
   color: #B45309 !important;
   text-decoration: none !important;
 }
 
 @media (prefers-color-scheme: light) {
 
-  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]) .grammar-keyword,
-  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]) .grammar-page .grammar-keyword {
+  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]):not([data-skin="lavender-dusk"]) .grammar-keyword,
+  :root:not([data-skin="slate-mint"]):not([data-skin="sakura-pink"]):not([data-skin="peach-oolong"]):not([data-skin="oxford-twilight"]):not([data-skin="lavender-dusk"]) .grammar-page .grammar-keyword {
     color: #B45309 !important;
     text-decoration: none !important;
   }
