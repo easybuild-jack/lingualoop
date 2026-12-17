@@ -80,7 +80,12 @@ export function PwaInstallPrompt() {
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/icon-192.png" alt="LinguaLoop" className="h-7 w-7 rounded-md" />
+            <img
+              src="/icons/icon-192.png"
+              alt="LinguaLoop"
+              className="h-7 w-7 rounded-md"
+              style={{ filter: 'var(--logo-filter, none)', transition: 'filter 220ms ease' }}
+            />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground">安装 LinguaLoop</p>
