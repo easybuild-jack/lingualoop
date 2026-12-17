@@ -4,10 +4,10 @@ import React from 'react'
 import { Volume2, Mic, MicOff } from 'lucide-react'
 import type { DictationCueMode, WordItem } from '@/types'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { WordCardShell } from '@/components/typing/WordCardShell'
+import { WordCardShell, WORD_CARD_HEADER_BUTTON_CLASS } from '@/components/typing/WordCardShell'
 import { PracticeProgress } from '@/components/typing/PracticeProgress'
 import { TypingLines } from '@/components/typing/TypingLines'
-import { WordMeaning, WORD_HEADER_BUTTON_CLASS } from '@/components/word/WordDisplay'
+import { WordMeaning } from '@/components/word/WordDisplay'
 import { WordPronunciationPanel, type WordPracticeStep } from '@/components/typing/WordPronunciationPanel'
 import { getWordExamples } from '@/lib/wordExamples'
 import { audioEngine } from '@/core/audioEngine'
@@ -93,8 +93,8 @@ export function DictationCard({
                 e.stopPropagation()
                 onToggleSpeakBeforeSpell()
               }}
-              className={`${WORD_HEADER_BUTTON_CLASS} ${
-                speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              className={`${WORD_CARD_HEADER_BUTTON_CLASS} flex-1 justify-center ${
+                speakBeforeSpell ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
               }`}
               title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
               aria-pressed={speakBeforeSpell}

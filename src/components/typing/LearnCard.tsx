@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { Scissors, Combine, Star, Mic, MicOff } from 'lucide-react'
 import type { WordItem } from '@/types'
-import { WordCardShell } from '@/components/typing/WordCardShell'
+import { WordCardShell, WORD_CARD_HEADER_BUTTON_CLASS } from '@/components/typing/WordCardShell'
 import { PracticeProgress } from '@/components/typing/PracticeProgress'
 import { TypingLines } from '@/components/typing/TypingLines'
 import { WordPronunciationPanel, type WordPracticeStep } from '@/components/typing/WordPronunciationPanel'
@@ -15,7 +15,6 @@ import {
   WordPhonetics,
   WordMeaning,
   WordContextPanels,
-  WORD_HEADER_BUTTON_CLASS,
   type WordContextTab,
 } from '@/components/word/WordDisplay'
 
@@ -78,8 +77,8 @@ export function LearnCard({
         e.stopPropagation()
         onToggleSpeakBeforeSpell()
       }}
-      className={`${WORD_HEADER_BUTTON_CLASS} ${
-        speakBeforeSpell ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+      className={`${WORD_CARD_HEADER_BUTTON_CLASS} flex-1 justify-center ${
+        speakBeforeSpell ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
       }`}
       title={speakBeforeSpell ? '已开启「先跟读发音再拼写」（点击关闭）' : '点击开启「先跟读发音再拼写」'}
       aria-pressed={speakBeforeSpell}
@@ -97,8 +96,8 @@ export function LearnCard({
           e.stopPropagation()
           toggleSplit()
         }}
-        className={`${WORD_HEADER_BUTTON_CLASS} ${
-          isSplit ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+        className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
+          isSplit ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
         }`}
         title={isSplit ? `合并单词 (${splitShortcutText})` : `音节切分 (${splitShortcutText})`}
         aria-label={isSplit ? '合并单词' : '音节切分'}
@@ -115,8 +114,8 @@ export function LearnCard({
             e.stopPropagation()
             starCurrentWord()
           }}
-          className={`${WORD_HEADER_BUTTON_CLASS} ${
-            isStarred ? 'text-amber-400 hover:text-amber-300' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
+            isStarred ? 'text-amber-400 hover:text-amber-300 bg-amber-400/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
           title={isStarred ? `已在生词本（点击或 ${starShortcutText} 移出）` : `一键加入生词本 (${starShortcutText})`}
           aria-label={isStarred ? '移出生词本' : '加入生词本'}

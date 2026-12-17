@@ -38,7 +38,7 @@ export function PracticeFooter({ showPeekHint = false, isReady = true }: Practic
   return (
     <footer className="w-full px-6 py-3 xl:py-4 flex items-center justify-center pointer-events-auto z-30 shrink-0">
       <div className="w-[800px] xl:w-[940px] 2xl:w-[1060px] max-w-[94vw] pt-3 xl:pt-4 border-t border-border flex items-center justify-between gap-4 text-[14px] text-muted-foreground flex-wrap">
-        <PracticeProgress isReady={isReady} />
+        <PracticeProgress isReady={isReady} tooltipSide="top" />
 
         <div className="flex items-center gap-4 xl:gap-5 flex-wrap justify-end">
           {showPeekHint && (
