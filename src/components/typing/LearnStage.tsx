@@ -61,10 +61,11 @@ export function LearnStage({
     setSpeakBeforeSpellPref(!speakBeforeSpell)
   }
 
-  // 跟学页在未开始或处于「先跟读发音」阶段时禁用字母跟打输入
+  // 跟学页未开始时禁用全部键盘监听；处于「先跟读发音」阶段时仅禁用字母跟打输入，保留音节切分/发音/切词等快捷键
   useTypingKeyboard({
     enablePeek: false,
-    disabled: !hasStarted || pronunciationStep === 'speak',
+    disabled: !hasStarted,
+    disableTyping: pronunciationStep === 'speak',
   })
 
   // 未开始时支持按 Space 或 Enter 键开始学习

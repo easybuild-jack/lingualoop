@@ -62,10 +62,11 @@ export function DictationStage({
     setSpeakBeforeSpellPref(!speakBeforeSpell)
   }
 
-  // 默写卡键盘监听：处于未开始或「先跟读发音」阶段时禁用字母输入
+  // 默写卡未开始时禁用全部键盘监听；处于「先跟读发音」阶段时仅禁用字母输入，保留发音/偷看/切词等快捷键
   useTypingKeyboard({
     enablePeek: true,
-    disabled: !hasStarted || pronunciationStep === 'speak',
+    disabled: !hasStarted,
+    disableTyping: pronunciationStep === 'speak',
   })
 
   // 未开始时支持按 Space 或 Enter 键开始默写
