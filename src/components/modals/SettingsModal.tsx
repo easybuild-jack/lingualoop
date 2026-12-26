@@ -187,7 +187,12 @@ export function SettingsModal() {
   if (!isSettingsModalOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="偏好设置"
+      className="fixed inset-0 z-[160] flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-sm"
+    >
       <div className="w-full max-w-5xl xl:max-w-6xl h-[680px] xl:h-[760px] 2xl:h-[820px] max-h-[92vh] min-h-[560px] rounded-xl bg-sidebar border border-border p-6 sm:p-8 shadow-xl text-white flex flex-col overflow-hidden">
         {/* 顶部标题与关闭 */}
         <div className="flex items-center justify-between border-b border-border pb-4 shrink-0">

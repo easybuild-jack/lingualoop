@@ -48,6 +48,7 @@ export function eventToShortcutString(e: KeyboardEvent): string | null {
 
   let keyName = e.key
   if (keyName === ' ') keyName = 'Space'
+  else if (e.altKey && /^Key([A-Z])$/.test(e.code)) keyName = e.code.slice(3)
   else if (keyName.length === 1) keyName = keyName.toUpperCase()
   parts.push(keyName)
   return parts.join('+')

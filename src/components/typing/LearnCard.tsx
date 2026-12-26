@@ -8,7 +8,8 @@ import { PracticeProgress } from '@/components/typing/PracticeProgress'
 import { TypingLines } from '@/components/typing/TypingLines'
 import { WordPronunciationPanel, type WordPracticeStep } from '@/components/typing/WordPronunciationPanel'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { formatShortcutDisplay } from '@/lib/shortcuts'
+import { DEFAULT_SHORTCUTS, formatShortcutDisplay } from '@/lib/shortcuts'
+import { Tooltip } from '@/components/ui/Tooltip'
 import { useEnsureAiWordSections, type AiWordSection } from '@/hooks/useEnsureAiWordSections'
 import {
   WordHeadline,
@@ -67,8 +68,8 @@ export function LearnCard({
   const word = useEnsureAiWordSections(sourceWord, requestedSections)
 
   const isStarred = Boolean(starredWordIds?.includes(word.id))
-  const splitShortcutText = formatShortcutDisplay(shortcuts.toggleSplit || 'Alt+S')
-  const starShortcutText = formatShortcutDisplay(shortcuts.toggleStar || 'Alt+W')
+  const splitShortcutText = formatShortcutDisplay(shortcuts?.toggleSplit || DEFAULT_SHORTCUTS.toggleSplit)
+  const starShortcutText = formatShortcutDisplay(shortcuts?.toggleStar || DEFAULT_SHORTCUTS.toggleStar)
 
   const modeToggleButton = onToggleSpeakBeforeSpell ? (
     <button
@@ -90,22 +91,30 @@ export function LearnCard({
 
   const headerActions = (
     <>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          toggleSplit()
-        }}
-        className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
-          isSplit ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-        }`}
-        title={isSplit ? `合并单词 (${splitShortcutText})` : `音节切分 (${splitShortcutText})`}
-        aria-label={isSplit ? '合并单词' : '音节切分'}
-        aria-pressed={isSplit}
+      <Tooltip
+        content={isSplit ? `合并单词 (${splitShortcutText})` : `音节切分 (${splitShortcutText})`}
+        side="bottom"
+        align="end"
       >
-        {isSplit ? <Combine className="size-3.5" /> : <Scissors className="size-3.5" />}
-        <span>{isSplit ? '合并' : '音节'}</span>
-      </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            toggleSplit()
+          }}
+          className={`${WORD_CARD_HEADER_BUTTON_CLASS} ${
+            isSplit ? 'text-primary bg-primary/12 font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+          }`}
+          aria-label={isSplit ? `合并单词 (${splitShortcutText})` : `音节切分 (${splitShortcutText})`}
+          aria-pressed={isSplit}
+        >
+          {isSplit ? <Combine className="size-3.5" /> : <Scissors className="size-3.5" />}
+          <span>{isSplit ? '合并' : '音节'}</span>
+          <kbd className="hidden sm:inline-flex items-center px-1 py-0.5 rounded bg-foreground/[0.06] border border-border/70 font-mono text-[10px] leading-none opacity-80">
+            {splitShortcutText}
+          </kbd>
+        </button>
+      </Tooltip>
 
       {!isErrorPracticeActive && (
         <button

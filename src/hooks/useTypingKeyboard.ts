@@ -7,8 +7,10 @@ import { isShortcutMatch, DEFAULT_SHORTCUTS } from '@/lib/shortcuts'
 interface UseTypingKeyboardOptions {
   /** 学习页的单词本来就摆在眼前，偷看没有意义，只有默写页需要 */
   enablePeek?: boolean
-  /** 处于未开始状态或暂停时禁用键盘监听 */
+  /** 处于未开始状态或暂停时禁用全部键盘监听 */
   disabled?: boolean
+  /** 仅禁用字母跟打与退格输入（如「先跟读发音」阶段），保留音节切分、发音、切词等快捷键 */
+  disableTyping?: boolean
 }
 
 /**
@@ -17,7 +19,11 @@ interface UseTypingKeyboardOptions {
  * 学习页与默写页都依赖这套逻辑，包括「按住 Tab 偷看、松手收起」的 keydown/keyup 配对，
  * 因此只能有一份实现，否则两个页面的键盘行为会随时间漂移。
  */
-export function useTypingKeyboard({ enablePeek = false, disabled = false }: UseTypingKeyboardOptions = {}) {
+export function useTypingKeyboard({
+  enablePeek = false,
+  disabled = false,
+  disableTyping = false,
+}: UseTypingKeyboardOptions = {}) {
   const shortcuts = useWorkspaceStore((s) => s.shortcuts)
   const isUnitFinished = useWorkspaceStore((s) => s.isUnitFinished)
   const handleCharacterInput = useWorkspaceStore((s) => s.handleCharacterInput)
@@ -57,39 +63,41 @@ export function useTypingKeyboard({ enablePeek = false, disabled = false }: UseT
 
       if (isShortcutMatch(e, shortcuts?.replayAudio || DEFAULT_SHORTCUTS.replayAudio)) {
         e.preventDefault()
-        replayAudio()
+        if (!e.repeat) replayAudio()
         return
       }
 
-      if (isShortcutMatch(e, shortcuts?.toggleSplit || DEFAULT_SHORTCUTS.toggleSplit)) {
+      if (mode === 'learn' && isShortcutMatch(e, shortcuts?.toggleSplit || DEFAULT_SHORTCUTS.toggleSplit)) {
         e.preventDefault()
-        toggleCurrentWordSplit()
+        if (!e.repeat) toggleCurrentWordSplit()
         return
       }
 
       if (mode === 'learn' && !isErrorPracticeActive && isShortcutMatch(e, shortcuts?.toggleStar || DEFAULT_SHORTCUTS.toggleStar)) {
         e.preventDefault()
-        starCurrentWord()
+        if (!e.repeat) starCurrentWord()
         return
       }
 
-      if (isShortcutMatch(e, shortcuts.prevWord)) {
+      if (isShortcutMatch(e, shortcuts?.prevWord || DEFAULT_SHORTCUTS.prevWord)) {
         e.preventDefault()
         prevWord()
         return
       }
 
-      if (isShortcutMatch(e, shortcuts.nextWord)) {
+      if (isShortcutMatch(e, shortcuts?.nextWord || DEFAULT_SHORTCUTS.nextWord)) {
         e.preventDefault()
         nextWord()
         return
       }
 
-      if (isShortcutMatch(e, shortcuts.restartUnit)) {
+      if (isShortcutMatch(e, shortcuts?.restartUnit || DEFAULT_SHORTCUTS.restartUnit)) {
         e.preventDefault()
-        restartUnit()
+        if (!e.repeat) restartUnit()
         return
       }
+
+      if (disableTyping) return
 
       if (e.key === 'Backspace') {
         e.preventDefault()
@@ -105,6 +113,7 @@ export function useTypingKeyboard({ enablePeek = false, disabled = false }: UseT
     },
     [
       disabled,
+      disableTyping,
       enablePeek,
       isUnitFinished,
       isErrorPracticeActive,
@@ -126,11 +135,11 @@ export function useTypingKeyboard({ enablePeek = false, disabled = false }: UseT
   const handleKeyUp = useCallback(
     (e: KeyboardEvent) => {
       if (disabled) return
-      if (enablePeek && isShortcutMatch(e, shortcuts.peekHint)) {
+      if (enablePeek && isShortcutMatch(e, shortcuts?.peekHint || DEFAULT_SHORTCUTS.peekHint)) {
         peekHint(false)
       }
     },
-    [disabled, enablePeek, peekHint, shortcuts.peekHint]
+    [disabled, enablePeek, peekHint, shortcuts?.peekHint]
   )
 
   useEffect(() => {
