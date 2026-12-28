@@ -4,9 +4,12 @@
  */
 
 import { IPA_SYMBOLS_DATA, type IpaCategory } from '@/resources/phoneticsData'
+import { PHONICS_COMBOS_DATA, type PhonicsCategory } from '@/resources/phonicsComboData'
 import { IPA_KEYBOARD_GROUPS } from '@/lib/dictationValidator'
 
-export type PhoneticPracticeCategory = 'all' | IpaCategory
+export type PhoneticSource = 'ipa' | 'phonics'
+
+export type PhoneticPracticeCategory = 'all' | IpaCategory | PhonicsCategory
 
 export type PhoneticRoundSize = 10 | 15 | 20 | 0 // 0 表示练习当前分类全部示例词
 
@@ -25,6 +28,13 @@ export const PHONETIC_PRACTICE_CATEGORIES: PhoneticPracticeCategoryOption[] = [
   { value: 'nasal_liquid', label: '鼻辅通音' },
 ]
 
+export const PHONICS_PRACTICE_CATEGORIES: PhoneticPracticeCategoryOption[] = [
+  { value: 'all', label: '全部组合' },
+  { value: 'vowel-vowel', label: '元元组合' },
+  { value: 'vowel-consonant', label: '元辅组合' },
+  { value: 'consonant-consonant', label: '辅辅组合' },
+]
+
 export const PHONETIC_ROUND_SIZE_OPTIONS: { value: PhoneticRoundSize; label: string }[] = [
   { value: 10, label: '每轮 10 词' },
   { value: 15, label: '每轮 15 词' },
@@ -39,23 +49,49 @@ export interface PhoneticPracticeItem {
   meaning: string
   symbol: string
   symbolName: string
-  category: IpaCategory
+  category: IpaCategory | PhonicsCategory
   categoryLabel: string
   highlight: string
 }
 
 /**
- * 获取指定分类下的去重音标练习示例词池。
- * - `all`：汇总全部 48 个音标的示例词（不分类），按单词去重
- * - 指定分类：仅抽取该分类下音标的示例词，按单词去重
+ * 获取指定来源与分类下的去重音标练习示例词池。
+ * - `ipa`：48 个国际音标示例词
+ * - `phonics`：字母组合拼读示例词
+ * - 可选传入 `symbolIds` 仅抽取指定音标/组合的示例词，按单词去重
  */
 export function getPhoneticPracticePool(
   category: PhoneticPracticeCategory,
-  symbolIds?: readonly string[]
+  symbolIds?: readonly string[],
+  source: PhoneticSource = 'ipa'
 ): PhoneticPracticeItem[] {
   const seen = new Set<string>()
   const pool: PhoneticPracticeItem[] = []
   const selectedSet = symbolIds && symbolIds.length > 0 ? new Set(symbolIds) : null
+
+  if (source === 'phonics') {
+    for (const rule of PHONICS_COMBOS_DATA) {
+      if (category !== 'all' && rule.category !== category) continue
+      if (selectedSet && !selectedSet.has(rule.id)) continue
+      for (const ex of rule.examples) {
+        const key = ex.word.toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        pool.push({
+          id: `phonics_${rule.id}_${key}`,
+          word: ex.word,
+          phonetic: ex.phonetic,
+          meaning: ex.meaning,
+          symbol: rule.phonetics.join(' '),
+          symbolName: rule.pattern,
+          category: rule.category,
+          categoryLabel: rule.categoryLabel,
+          highlight: ex.highlight,
+        })
+      }
+    }
+    return pool
+  }
 
   for (const symItem of IPA_SYMBOLS_DATA) {
     if (category !== 'all' && symItem.category !== category) continue
@@ -88,9 +124,10 @@ export function getPhoneticPracticePool(
 export function drawPhoneticPracticeRound(
   category: PhoneticPracticeCategory,
   count: PhoneticRoundSize,
-  symbolIds?: readonly string[]
+  symbolIds?: readonly string[],
+  source: PhoneticSource = 'ipa'
 ): PhoneticPracticeItem[] {
-  const pool = [...getPhoneticPracticePool(category, symbolIds)]
+  const pool = [...getPhoneticPracticePool(category, symbolIds, source)]
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]

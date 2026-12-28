@@ -2,13 +2,26 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Check } from 'lucide-react'
-import type { IpaSymbolItem } from '@/resources/phoneticsData'
+
+export interface PhoneticMultiSelectOption {
+  id: string
+  /** 卡片主文案：如 `/iː/` 或 `ai` */
+  label: string
+  /** 卡片副文案：如代表词 `see` 或对应读音 `/eɪ/` */
+  subLabel?: string
+  /** 悬停完整说明 */
+  title?: string
+}
 
 interface PhoneticSymbolMultiSelectProps {
-  /** 当前分类下的全部可选音标 */
-  symbols: IpaSymbolItem[]
-  /** 当前已生效的选中音标 ID 列表（空数组表示不限，练习当前分类全部音标） */
+  /** 当前分类下的全部可选项（音标或字母组合） */
+  options: PhoneticMultiSelectOption[]
+  /** 当前已生效的选中 ID 列表（空数组表示不限，练习当前分类全部项） */
   selectedIds: string[]
+  /** 未选择具体项时的按钮文案 */
+  placeholder?: string
+  /** 底部数量单位，如「音标」或「组合」 */
+  unitLabel?: string
   /** 关闭下拉或点击应用，且选择发生变化时触发 */
   onApply: (nextIds: string[]) => void
   className?: string
@@ -26,8 +39,10 @@ function areSameIdSet(a: readonly string[], b: readonly string[]): boolean {
  * - 全不选或全选时自动归一化为空数组（表示练习当前分类全部音标）
  */
 export function PhoneticSymbolMultiSelect({
-  symbols,
+  options,
   selectedIds,
+  placeholder = '选择音标',
+  unitLabel = '音标',
   onApply,
   className = '',
 }: PhoneticSymbolMultiSelectProps) {
@@ -39,12 +54,12 @@ export function PhoneticSymbolMultiSelect({
 
   const normalizeIds = useCallback(
     (ids: readonly string[]): string[] => {
-      if (ids.length === 0 || ids.length >= symbols.length) return []
+      if (ids.length === 0 || ids.length >= options.length) return []
       const set = new Set(ids)
-      const ordered = symbols.filter((s) => set.has(s.id)).map((s) => s.id)
-      return ordered.length >= symbols.length ? [] : ordered
+      const ordered = options.filter((s) => set.has(s.id)).map((s) => s.id)
+      return ordered.length >= options.length ? [] : ordered
     },
-    [symbols]
+    [options]
   )
 
   const commitAndClose = useCallback(() => {
@@ -96,7 +111,7 @@ export function PhoneticSymbolMultiSelect({
   }
 
   const handleSelectAll = () => {
-    setDraftIds(symbols.map((s) => s.id))
+    setDraftIds(options.map((s) => s.id))
   }
 
   const handleClearAll = () => {
@@ -105,20 +120,20 @@ export function PhoneticSymbolMultiSelect({
 
   // 触发器展示文案
   const triggerLabel = useMemo(() => {
-    if (selectedIds.length === 0) return '选择音标'
+    if (selectedIds.length === 0) return placeholder
     const selectedSet = new Set(selectedIds)
-    const matched = symbols.filter((s) => selectedSet.has(s.id))
-    if (matched.length === 0) return '选择音标'
+    const matched = options.filter((s) => selectedSet.has(s.id))
+    if (matched.length === 0) return placeholder
     if (matched.length <= 2) {
-      return matched.map((s) => `/${s.symbol}/`).join(' ')
+      return matched.map((s) => s.label).join(' ')
     }
     return `已选 ${matched.length} 个`
-  }, [selectedIds, symbols])
+  }, [selectedIds, options, placeholder])
 
   const isFiltered = selectedIds.length > 0
-  const isAllDraftSelected = symbols.length > 0 && draftIds.length === symbols.length
+  const isAllDraftSelected = options.length > 0 && draftIds.length === options.length
   const effectiveDraftCount =
-    draftIds.length === 0 ? symbols.length : draftIds.length
+    draftIds.length === 0 ? options.length : draftIds.length
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
@@ -153,7 +168,7 @@ export function PhoneticSymbolMultiSelect({
             <span className="text-muted-foreground">
               {draftIds.length === 0
                 ? '未选则练本类全部'
-                : `已选 ${draftIds.length} / ${symbols.length}`}
+                : `已选 ${draftIds.length} / ${options.length}`}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -176,7 +191,7 @@ export function PhoneticSymbolMultiSelect({
           </div>
 
           <div className="grid grid-cols-3 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
-            {symbols.map((item) => {
+            {options.map((item) => {
               const checked = draftSet.has(item.id)
               return (
                 <button
@@ -184,7 +199,7 @@ export function PhoneticSymbolMultiSelect({
                   type="button"
                   role="checkbox"
                   aria-checked={checked}
-                  title={`${item.name}（例：${item.words[0]?.word ?? ''}）`}
+                  title={item.title ?? item.label}
                   onClick={() => handleToggleSymbol(item.id)}
                   className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-md border transition-colors cursor-pointer ${
                     checked
@@ -195,16 +210,18 @@ export function PhoneticSymbolMultiSelect({
                   {checked && (
                     <Check className="size-3 absolute top-1 right-1 text-primary" />
                   )}
-                  <span className="font-mono text-sm font-medium leading-tight">
-                    /{item.symbol}/
+                  <span className="font-mono text-xs sm:text-sm font-medium leading-tight truncate max-w-full">
+                    {item.label}
                   </span>
-                  <span
-                    className={`text-[11px] leading-tight mt-0.5 truncate max-w-full ${
-                      checked ? 'text-primary/80' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {item.words[0]?.word}
-                  </span>
+                  {item.subLabel && (
+                    <span
+                      className={`text-[11px] leading-tight mt-0.5 truncate max-w-full ${
+                        checked ? 'text-primary/80' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {item.subLabel}
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -212,7 +229,7 @@ export function PhoneticSymbolMultiSelect({
 
           <div className="flex items-center justify-between pt-2 mt-2 border-t border-border">
             <span className="text-xs text-muted-foreground">
-              本次练习 {effectiveDraftCount} 个音标
+              本次练习 {effectiveDraftCount} 个{unitLabel}
             </span>
             <button
               type="button"
