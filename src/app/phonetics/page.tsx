@@ -9,6 +9,7 @@ import { Select, type SelectOption } from '@/components/ui/Select'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { PhoneticStage } from '@/components/typing/PhoneticStage'
 import { PhoneticWriteStage } from '@/components/typing/PhoneticWriteStage'
+import { PhoneticSymbolMultiSelect } from '@/components/typing/PhoneticSymbolMultiSelect'
 import type { IpaSymbolItem } from '@/resources/phoneticsData'
 import { IPA_SYMBOLS_DATA } from '@/resources/phoneticsData'
 import {
@@ -35,6 +36,7 @@ export default function PhoneticsPage() {
 
   const [practiceTab, setPracticeTab] = useState<PhoneticPracticeTab>('spell_ipa')
   const [category, setCategory] = useState<PhoneticPracticeCategory>('all')
+  const [selectedSymbolIds, setSelectedSymbolIds] = useState<string[]>([])
   const [roundSize, setRoundSize] = useState<PhoneticRoundSize>(15)
   const [roundId, setRoundId] = useState(0)
 
@@ -65,17 +67,35 @@ export default function PhoneticsPage() {
     })
   }, [practiceTab])
 
-  const currentCategoryLabel = useMemo(() => {
-    return PHONETIC_PRACTICE_CATEGORIES.find((c) => c.value === category)?.label || '全部音标'
+  const categorySymbols = useMemo(() => {
+    if (category === 'all') return []
+    return IPA_SYMBOLS_DATA.filter((s) => s.category === category)
   }, [category])
 
+  const currentCategoryLabel = useMemo(() => {
+    const baseLabel =
+      PHONETIC_PRACTICE_CATEGORIES.find((c) => c.value === category)?.label || '全部音标'
+    if (selectedSymbolIds.length === 0) return baseLabel
+    const selectedSet = new Set(selectedSymbolIds)
+    const matched = categorySymbols.filter((s) => selectedSet.has(s.id))
+    if (matched.length === 0) return baseLabel
+    if (matched.length <= 3) {
+      return `${baseLabel} · ${matched.map((s) => `/${s.symbol}/`).join(' ')}`
+    }
+    return `${baseLabel} · 已选 ${matched.length} 个音标`
+  }, [category, categorySymbols, selectedSymbolIds])
+
   const startNewRound = useCallback(
-    (nextCategory: PhoneticPracticeCategory, nextSize: PhoneticRoundSize) => {
-      setRoundWords(drawPhoneticPracticeRound(nextCategory, nextSize))
+    (
+      nextCategory: PhoneticPracticeCategory,
+      nextSize: PhoneticRoundSize,
+      nextSymbolIds: readonly string[] = []
+    ) => {
+      setRoundWords(drawPhoneticPracticeRound(nextCategory, nextSize, nextSymbolIds))
       setActiveWordIndex(0)
       setIsWordRoundFinished(false)
 
-      setRoundSymbols(drawPhoneticSymbolsRound(nextCategory))
+      setRoundSymbols(drawPhoneticSymbolsRound(nextCategory, nextSymbolIds))
       setActiveSymbolIndex(0)
 
       setRoundId((id) => id + 1)
@@ -85,12 +105,18 @@ export default function PhoneticsPage() {
 
   const handleCategoryChange = (nextCategory: PhoneticPracticeCategory) => {
     setCategory(nextCategory)
-    startNewRound(nextCategory, roundSize)
+    setSelectedSymbolIds([])
+    startNewRound(nextCategory, roundSize, [])
+  }
+
+  const handleSelectedSymbolsApply = (nextSymbolIds: string[]) => {
+    setSelectedSymbolIds(nextSymbolIds)
+    startNewRound(category, roundSize, nextSymbolIds)
   }
 
   const handleRoundSizeChange = (nextSize: PhoneticRoundSize) => {
     setRoundSize(nextSize)
-    startNewRound(category, nextSize)
+    startNewRound(category, nextSize, selectedSymbolIds)
   }
 
   // 客户端首次挂载时异步随机生成第一轮（避免 SSR 随机不一致）
@@ -170,6 +196,15 @@ export default function PhoneticsPage() {
               options={categoryOptions}
             />
 
+            {category !== 'all' && (
+              <PhoneticSymbolMultiSelect
+                key={category}
+                symbols={categorySymbols}
+                selectedIds={selectedSymbolIds}
+                onApply={handleSelectedSymbolsApply}
+              />
+            )}
+
             <Tooltip content="前往音标学习页查看 48 个音标与示例" side="bottom">
               <Link
                 href="/phonetics/learn"
@@ -199,7 +234,7 @@ export default function PhoneticsPage() {
             <Tooltip content="重新随机洗牌出题" side="bottom">
               <button
                 type="button"
-                onClick={() => startNewRound(category, roundSize)}
+                onClick={() => startNewRound(category, roundSize, selectedSymbolIds)}
                 className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
                 <Shuffle className="size-3.5" />
@@ -233,7 +268,7 @@ export default function PhoneticsPage() {
               setIsWordRoundFinished(false)
               setRoundId((id) => id + 1)
             }}
-            onNextRandomRound={() => startNewRound(category, roundSize)}
+            onNextRandomRound={() => startNewRound(category, roundSize, selectedSymbolIds)}
           />
         ) : (
           <PhoneticWriteStage
@@ -241,7 +276,7 @@ export default function PhoneticsPage() {
             symbols={roundSymbols}
             activeIndex={activeSymbolIndex}
             onChangeIndex={setActiveSymbolIndex}
-            onNextRandomRound={() => startNewRound(category, roundSize)}
+            onNextRandomRound={() => startNewRound(category, roundSize, selectedSymbolIds)}
           />
         )}
       </div>

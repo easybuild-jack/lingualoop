@@ -50,13 +50,16 @@ export interface PhoneticPracticeItem {
  * - 指定分类：仅抽取该分类下音标的示例词，按单词去重
  */
 export function getPhoneticPracticePool(
-  category: PhoneticPracticeCategory
+  category: PhoneticPracticeCategory,
+  symbolIds?: readonly string[]
 ): PhoneticPracticeItem[] {
   const seen = new Set<string>()
   const pool: PhoneticPracticeItem[] = []
+  const selectedSet = symbolIds && symbolIds.length > 0 ? new Set(symbolIds) : null
 
   for (const symItem of IPA_SYMBOLS_DATA) {
     if (category !== 'all' && symItem.category !== category) continue
+    if (selectedSet && !selectedSet.has(symItem.id)) continue
     for (const w of symItem.words) {
       const key = w.word.toLowerCase()
       if (seen.has(key)) continue
@@ -84,9 +87,10 @@ export function getPhoneticPracticePool(
  */
 export function drawPhoneticPracticeRound(
   category: PhoneticPracticeCategory,
-  count: PhoneticRoundSize
+  count: PhoneticRoundSize,
+  symbolIds?: readonly string[]
 ): PhoneticPracticeItem[] {
-  const pool = [...getPhoneticPracticePool(category)]
+  const pool = [...getPhoneticPracticePool(category, symbolIds)]
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]

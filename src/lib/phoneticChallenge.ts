@@ -8,14 +8,17 @@ import { PHONICS_COMBOS_DATA } from '@/resources/phonicsComboData'
 import { dictionaryLoader } from '@/core/dictionaryLoader'
 import type { PhoneticPracticeCategory } from '@/lib/phoneticPractice'
 
-/** 按类别随机抽取要练习的音标序列 */
+/** 按类别随机抽取要练习的音标序列（可选限定具体音标 ID 集合） */
 export function drawPhoneticSymbolsRound(
-  category: PhoneticPracticeCategory
+  category: PhoneticPracticeCategory,
+  symbolIds?: readonly string[]
 ): IpaSymbolItem[] {
-  const pool =
-    category === 'all'
-      ? [...IPA_SYMBOLS_DATA]
-      : IPA_SYMBOLS_DATA.filter((item) => item.category === category)
+  const selectedSet = symbolIds && symbolIds.length > 0 ? new Set(symbolIds) : null
+  const pool = IPA_SYMBOLS_DATA.filter((item) => {
+    if (category !== 'all' && item.category !== category) return false
+    if (selectedSet && !selectedSet.has(item.id)) return false
+    return true
+  })
 
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
