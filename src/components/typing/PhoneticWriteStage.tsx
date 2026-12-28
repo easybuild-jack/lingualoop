@@ -17,7 +17,6 @@ import {
   Loader2,
   Plus,
 } from 'lucide-react'
-import type { IpaSymbolItem } from '@/resources/phoneticsData'
 import type { PhoneticScoreRecord } from '@/types'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { audioEngine } from '@/core/audioEngine'
@@ -30,13 +29,14 @@ import {
   evaluatePhoneticWriteChallenge,
   findSimpleStemDuplicate,
   type PhoneticChallengeEvaluation,
+  type PhoneticWriteTarget,
 } from '@/lib/phoneticChallenge'
 import { WORD_HEADER_BUTTON_CLASS } from '@/components/word/WordDisplay'
 import { renderHighlightedWord } from '@/components/phonetics-learn/IpaMatrixView'
 import { UnitLoadingSkeleton } from '@/components/typing/UnitLoadingSkeleton'
 
 interface PhoneticWriteStageProps {
-  symbols: IpaSymbolItem[]
+  symbols: PhoneticWriteTarget[]
   activeIndex: number
   onChangeIndex: (nextIndex: number) => void
   onNextRandomRound: () => void
@@ -132,8 +132,8 @@ export function PhoneticWriteStage({
   }, [])
 
   const playSymbolSound = useCallback(() => {
-    if (!currentSymbol) return
-    audioEngine.playPhoneticSound(currentSymbol.symbol, 0.9)
+    if (!currentSymbol?.audioSymbol) return
+    audioEngine.playPhoneticSound(currentSymbol.audioSymbol, 0.9)
   }, [currentSymbol])
 
   const playWordSound = useCallback(
@@ -182,7 +182,7 @@ export function PhoneticWriteStage({
           tip = `「${token}」已添加过，换一个新词吧`
           continue
         }
-        const stemConflict = findSimpleStemDuplicate(token, nextList, currentSymbol.symbol)
+        const stemConflict = findSimpleStemDuplicate(token, nextList, currentSymbol.audioSymbol)
         if (stemConflict) {
           tip = `已包含同词根「${stemConflict}」，换一个新词更有挑战`
           continue
@@ -490,17 +490,17 @@ export function PhoneticWriteStage({
                   title="点击播放单音素读音"
                 >
                   <h2 className="font-serif text-5xl sm:text-6xl xl:text-[68px] text-primary leading-none group-hover:opacity-90 transition-opacity">
-                    /{currentSymbol.symbol}/
+                    {currentSymbol.displayMain}
                   </h2>
                 </button>
                 <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-                  {currentSymbol.name} · {currentSymbol.subcategory}
+                  {currentSymbol.subtitle}
                 </p>
 
                 <div className="h-7 mt-1.5 flex items-center justify-center">
                   {isPeeking || evaluation ? (
                     <div className="inline-flex items-center gap-2 text-xs text-muted-foreground animate-in fade-in-50 duration-100">
-                      <span>常见拼写</span>
+                      <span>{currentSymbol.spellingHintLabel}</span>
                       <div className="inline-flex items-center gap-1.5">
                         {currentSymbol.commonSpellings.map((sp) => {
                           const covered = evaluation?.coveredSpellings.includes(sp)
@@ -521,7 +521,7 @@ export function PhoneticWriteStage({
                     </div>
                   ) : (
                     <span className="text-xs text-muted-foreground/70">
-                      写出至少 {MIN_WRITE_WORDS} 个包含 /{currentSymbol.symbol}/ 的英文单词，写得越多且全对分数不封顶
+                      {currentSymbol.hintText}
                     </span>
                   )}
                 </div>
@@ -806,7 +806,7 @@ export function PhoneticWriteStage({
                                   ? entry.meaning || '包含目标音标'
                                   : isNotFound
                                     ? '未查到该词，请检查拼写'
-                                    : `不含 /${currentSymbol.symbol}/ 音素`}
+                                    : currentSymbol.mismatchTip}
                               </p>
                             </div>
                             <span className="shrink-0">

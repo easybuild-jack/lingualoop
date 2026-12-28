@@ -3,22 +3,116 @@
  * Required Notice: Copyright 2026 easybuild-jack (https://github.com/easybuild-jack/lingualoop | https://www.lingualoop.com.cn)
  */
 
-import { IPA_SYMBOLS_DATA, type IpaSymbolItem } from '@/resources/phoneticsData'
-import { PHONICS_COMBOS_DATA } from '@/resources/phonicsComboData'
+import {
+  IPA_SYMBOLS_DATA,
+  type IpaSymbolItem,
+  type RepresentativeWord,
+} from '@/resources/phoneticsData'
+import { PHONICS_COMBOS_DATA, type PhonicsRuleItem } from '@/resources/phonicsComboData'
 import { dictionaryLoader } from '@/core/dictionaryLoader'
-import type { PhoneticPracticeCategory } from '@/lib/phoneticPractice'
+import type { PhoneticPracticeCategory, PhoneticSource } from '@/lib/phoneticPractice'
 
-/** 按类别随机抽取要练习的音标序列（可选限定具体音标 ID 集合） */
+/** 统一的「看音标写词」练习目标（同时支持 48 个国际音标与字母组合拼读） */
+export interface PhoneticWriteTarget {
+  /** 唯一标识（组合音标带 phonics_ 前缀，避免与 IPA id 冲突） */
+  id: string
+  kind: PhoneticSource
+  /** 卡片主标题：国际音标为 `/iː/`，组合音标为 `ai` */
+  displayMain: string
+  /** 卡片副标题 */
+  subtitle: string
+  /** 分类标签 */
+  categoryLabel: string
+  /** 发音符号（不含斜杠），用于点击朗读 */
+  audioSymbol: string
+  /** 校验用目标音素列表（不含斜杠） */
+  targetSymbols: string[]
+  /** 组合音标要求单词拼写包含的字母组合列表（全小写） */
+  requiredPatterns?: string[]
+  /** 常见拼写（国际音标）或组合对应读音/拼写形式 */
+  commonSpellings: string[]
+  /** 提示区说明标签 */
+  spellingHintLabel: string
+  /** 未偷看时的引导提示 */
+  hintText: string
+  /** 单词不含目标音素/组合时的错误提示 */
+  mismatchTip: string
+  /** 内置标准参考词 */
+  words: RepresentativeWord[]
+  /** 国际音标原始 ID（用于匹配 builtinSymbolIds） */
+  ipaSymbolId?: string
+}
+
+function stripPhoneticSlashes(raw: string): string {
+  return raw.replace(/[\/\[\]]/g, '').trim()
+}
+
+function extractPhonicsPatterns(pattern: string): string[] {
+  return pattern
+    .replace(/\([^)]*\)/g, '')
+    .split('/')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export function ipaToWriteTarget(item: IpaSymbolItem): PhoneticWriteTarget {
+  return {
+    id: item.id,
+    kind: 'ipa',
+    displayMain: `/${item.symbol}/`,
+    subtitle: `${item.name} · ${item.subcategory}`,
+    categoryLabel: item.categoryLabel,
+    audioSymbol: item.symbol,
+    targetSymbols: [item.symbol],
+    commonSpellings: item.commonSpellings,
+    spellingHintLabel: '常见拼写',
+    hintText: `写出至少 ${MIN_WRITE_WORDS} 个包含 /${item.symbol}/ 的英文单词，写得越多且全对分数不封顶`,
+    mismatchTip: `不含 /${item.symbol}/ 音素`,
+    words: item.words,
+    ipaSymbolId: item.id,
+  }
+}
+
+export function phonicsToWriteTarget(rule: PhonicsRuleItem): PhoneticWriteTarget {
+  const targetSymbols = rule.phonetics.map(stripPhoneticSlashes).filter(Boolean)
+  const requiredPatterns = extractPhonicsPatterns(rule.pattern)
+  const phoneticText = rule.phonetics.join(' / ')
+  return {
+    id: `phonics_${rule.id}`,
+    kind: 'phonics',
+    displayMain: rule.pattern,
+    subtitle: `${phoneticText} · ${rule.categoryLabel}`,
+    categoryLabel: rule.categoryLabel,
+    audioSymbol: targetSymbols[0] || '',
+    targetSymbols,
+    requiredPatterns,
+    commonSpellings: requiredPatterns,
+    spellingHintLabel: '字母组合',
+    hintText: `写出至少 ${MIN_WRITE_WORDS} 个包含「${rule.pattern}」且发 ${phoneticText} 的英文单词，写得越多且全对分数不封顶`,
+    mismatchTip: `不含「${rule.pattern}」组合或读音非 ${phoneticText}`,
+    words: rule.examples,
+  }
+}
+
+/** 按来源与类别随机抽取「看音标写词」练习序列（可选限定具体 ID 集合） */
 export function drawPhoneticSymbolsRound(
   category: PhoneticPracticeCategory,
-  symbolIds?: readonly string[]
-): IpaSymbolItem[] {
+  symbolIds?: readonly string[],
+  source: PhoneticSource = 'ipa'
+): PhoneticWriteTarget[] {
   const selectedSet = symbolIds && symbolIds.length > 0 ? new Set(symbolIds) : null
-  const pool = IPA_SYMBOLS_DATA.filter((item) => {
-    if (category !== 'all' && item.category !== category) return false
-    if (selectedSet && !selectedSet.has(item.id)) return false
-    return true
-  })
+  const pool: PhoneticWriteTarget[] =
+    source === 'phonics'
+      ? PHONICS_COMBOS_DATA.filter((rule) => {
+          if (category !== 'all' && rule.category !== category) return false
+          if (selectedSet && !selectedSet.has(rule.id)) return false
+          return true
+        }).map(phonicsToWriteTarget)
+      : IPA_SYMBOLS_DATA.filter((item) => {
+          if (category !== 'all' && item.category !== category) return false
+          if (selectedSet && !selectedSet.has(item.id)) return false
+          return true
+        }).map(ipaToWriteTarget)
 
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -135,12 +229,27 @@ export function phoneticContainsSymbol(
   const target = normalizeTargetSymbol(targetSymbol)
   const variants = tokenizePhoneticVariants(phoneticRaw)
   const cluster = CLUSTER_AFFRICATES[target]
+  const targetTokens = !cluster ? tokenizeSingleVariant(preprocessPhoneticString(target)) : []
 
   for (const tokens of variants) {
     if (cluster) {
       const [first, second] = cluster
       for (let i = 0; i < tokens.length - 1; i++) {
         if (tokens[i] === first && tokens[i + 1] === second) return true
+      }
+      continue
+    }
+
+    if (targetTokens.length > 1) {
+      for (let i = 0; i <= tokens.length - targetTokens.length; i++) {
+        let allMatch = true
+        for (let k = 0; k < targetTokens.length; k++) {
+          if (tokens[i + k] !== targetTokens[k]) {
+            allMatch = false
+            break
+          }
+        }
+        if (allMatch) return true
       }
       continue
     }
@@ -353,16 +462,16 @@ export function findSimpleStemDuplicate(
  */
 export function detectMatchedSpelling(
   word: string,
-  symbolItem: IpaSymbolItem,
+  target: PhoneticWriteTarget,
   alreadyCovered?: Set<string>
 ): string | undefined {
   const lower = word.toLowerCase()
-  const builtinEntry = symbolItem.words.find((w) => w.word.toLowerCase() === lower)
-  if (builtinEntry && symbolItem.commonSpellings.includes(builtinEntry.highlight)) {
+  const builtinEntry = target.words.find((w) => w.word.toLowerCase() === lower)
+  if (builtinEntry && target.commonSpellings.includes(builtinEntry.highlight)) {
     return builtinEntry.highlight
   }
 
-  const sorted = [...symbolItem.commonSpellings].sort((a, b) => b.length - a.length)
+  const sorted = [...target.commonSpellings].sort((a, b) => b.length - a.length)
   const candidates = sorted.filter((sp) => lower.includes(sp.toLowerCase()))
   if (candidates.length === 0) return undefined
 
@@ -404,13 +513,14 @@ export const MIN_WRITE_WORDS = 3
  */
 export async function evaluatePhoneticWriteChallenge(
   words: string[],
-  symbolItem: IpaSymbolItem
+  target: PhoneticWriteTarget
 ): Promise<PhoneticChallengeEvaluation> {
   await dictionaryLoader.ensureLexiconIndex()
 
   const lookups = await Promise.all(words.map((w) => lookupWordForChallenge(w)))
   const entries: EvaluatedWordEntry[] = []
   const coveredSet = new Set<string>()
+  const builtinTargetWords = new Set(target.words.map((w) => w.word.toLowerCase()))
   let correctCount = 0
   let errorCount = 0
 
@@ -424,17 +534,31 @@ export async function evaluatePhoneticWriteChallenge(
       continue
     }
 
-    const isBuiltinMatch = Boolean(res.builtinSymbolIds?.includes(symbolItem.id))
-    const ukMatch = phoneticContainsSymbol(res.phoneticUk, symbolItem.symbol)
-    const usMatch = phoneticContainsSymbol(res.phoneticUs, symbolItem.symbol, {
-      allowUsShortO: !res.phoneticUk,
+    const isBuiltinExample = builtinTargetWords.has(res.word)
+    const isIpaBuiltinMatch = Boolean(
+      target.ipaSymbolId && res.builtinSymbolIds?.includes(target.ipaSymbolId)
+    )
+    const patternMatch =
+      !target.requiredPatterns ||
+      target.requiredPatterns.length === 0 ||
+      target.requiredPatterns.some((p) => res.word.includes(p))
+    const soundMatch = target.targetSymbols.some((sym) => {
+      const ukMatch = phoneticContainsSymbol(res.phoneticUk, sym)
+      const usMatch = phoneticContainsSymbol(res.phoneticUs, sym, {
+        allowUsShortO: !res.phoneticUk,
+      })
+      return ukMatch || usMatch
     })
-    const isCorrect = isBuiltinMatch || ukMatch || usMatch
+
+    const isCorrect =
+      target.kind === 'phonics'
+        ? isBuiltinExample || (patternMatch && soundMatch)
+        : isIpaBuiltinMatch || soundMatch
 
     const phoneticDisplay = res.phoneticUk || res.phoneticUs
 
     if (isCorrect) {
-      const matchedSpelling = detectMatchedSpelling(res.word, symbolItem, coveredSet)
+      const matchedSpelling = detectMatchedSpelling(res.word, target, coveredSet)
       if (matchedSpelling) coveredSet.add(matchedSpelling)
       entries.push({
         word: res.word,
@@ -456,8 +580,8 @@ export async function evaluatePhoneticWriteChallenge(
   }
 
   const isAllCorrect = errorCount === 0 && correctCount >= MIN_WRITE_WORDS
-  const coveredSpellings = symbolItem.commonSpellings.filter((sp) => coveredSet.has(sp))
-  const totalSpellings = symbolItem.commonSpellings.length
+  const coveredSpellings = target.commonSpellings.filter((sp) => coveredSet.has(sp))
+  const totalSpellings = target.commonSpellings.length
   const isFullSpellingCoverage = totalSpellings >= 2 && coveredSpellings.length === totalSpellings
 
   const baseScore = correctCount * 20
